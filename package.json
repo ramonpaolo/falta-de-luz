@@ -1,0 +1,16 @@
+{
+  "name": "falta-de-luz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quanto tempo cada cidade do Brasil fica sem energia, com dados abertos da ANEEL",
+  "license": "MIT",
+  "scripts": {
+    "start": "serve site -l tcp://0.0.0.0:${PORT:-3000} --no-port-switching"
+  },
+  "dependencies": {
+    "serve": "14.2.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

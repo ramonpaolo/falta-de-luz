@@ -30,7 +30,7 @@ site/       site pronto (HTML por cidade e por estado, mapa, JSON)
 tests/      testes do cálculo e das páginas
 ```
 
-O site é estático e servido por NGINX (`Dockerfile`, porta 80).
+O site é estático. Na Zenifra, ele é publicado direto deste repositório com o runtime Node.js: `npm start` serve a pasta `site/` com o [`serve`](https://github.com/vercel/serve), na porta 3000. Cada push na `main` publica de novo. O `Dockerfile` (NGINX, porta 80) é uma alternativa para quem prefere publicar como imagem.
 
 ### Gerar o site
 
@@ -49,6 +49,8 @@ O workflow `Atualizar dados` roda todo dia 16, baixa as bases novas da ANEEL, ge
 ### Ver localmente
 
 ```sh
+npm install && npm start          # http://localhost:3000
+# ou
 docker build -t falta-de-luz . && docker run --rm -p 8080:80 falta-de-luz
 ```
 

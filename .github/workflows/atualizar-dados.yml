@@ -1,0 +1,43 @@
+name: Atualizar dados
+
+on:
+  schedule:
+    # Todo dia 16, às 06:00 (horário de Brasília). A ANEEL atualiza as bases no meio do mês.
+    - cron: "0 9 16 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q tests
+      - name: Baixar fontes e gerar o site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          DUCKDB_MEMORIA: 5GB
+        run: python -m pipeline --baixar --cache cache --saida site
+      - name: Publicar se mudou
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site
+          if git diff --cached --quiet; then
+            echo "Nada mudou."
+          else
+            git commit -m "dados: atualização de $(date -u +%Y-%m-%d)"
+            git push
+          fi

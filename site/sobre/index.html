@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sobre os dados | Falta de Luz</title>
+<meta name="description" content="De onde vêm e como são calculados os números de falta de energia do site.">
+<link rel="canonical" href="https://faltadeluz.clients.zenifra.com/sobre/">
+<meta property="og:title" content="Sobre os dados | Falta de Luz">
+<meta property="og:description" content="De onde vêm e como são calculados os números de falta de energia do site.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://faltadeluz.clients.zenifra.com/sobre/">
+<meta property="og:locale" content="pt_BR">
+<meta name="theme-color" content="#111827">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/estilo.css">
+
+</head>
+<body>
+<header class="topo">
+  <div class="conteudo topo-linha">
+    <a class="marca" href="/"><svg class="raio" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><span>Falta de Luz</span></a>
+    <nav class="menu">
+      <a href="/#mapa">Mapa</a>
+      <a href="/#estados">Estados</a>
+      <a href="/sobre/">Sobre os dados</a>
+    </nav>
+    <form class="busca" role="search" data-busca>
+      <label class="sr" for="busca-topo">Buscar cidade</label>
+      <input id="busca-topo" type="search" placeholder="Buscar cidade…" autocomplete="off" data-busca-input>
+      <ul class="sugestoes" data-busca-lista hidden></ul>
+    </form>
+  </div>
+</header>
+<main>
+<div class="conteudo texto">
+<h1>Sobre os dados</h1>
+<p>Este site reúne dados abertos da Agência Nacional de Energia Elétrica (ANEEL) para mostrar quanto tempo cada
+cidade e cada região fica sem energia. Os dados foram atualizados em 10/12/2026.</p>
+<h2>De onde vêm os números</h2>
+<ul>
+<li><a href="https://dadosabertos.aneel.gov.br/dataset/indicadores-coletivos-de-continuidade-dec-e-fec" rel="noopener">Indicadores coletivos de continuidade (DEC e FEC)</a>: horas sem luz e quedas por mês em cada conjunto elétrico, e os limites de cada um.</li>
+<li><a href="https://dadosabertos.aneel.gov.br/dataset/indqual-municipio" rel="noopener">IndQual Município</a>: em quais cidades fica cada conjunto elétrico.</li>
+<li><a href="https://dadosabertos.aneel.gov.br/dataset/interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao" rel="noopener">Interrupções de energia nas redes de distribuição</a>: cada queda registrada, com data, duração, clientes atingidos e causa.</li>
+<li><a href="https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica" rel="noopener">Tarifas homologadas das distribuidoras</a>: tarifa residencial em vigor.</li>
+<li><a href="https://servicodados.ibge.gov.br/api/docs/malhas?versao=3" rel="noopener">Malha municipal do IBGE</a>: o desenho das cidades no mapa.</li>
+</ul>
+<h2>Como calculamos</h2>
+<ul>
+<li><strong>Conjunto elétrico</strong> é a menor área para a qual a ANEEL publica esses indicadores. Em geral, corresponde à área atendida por uma subestação e cobre alguns bairros. Não existe dado público por bairro.</li>
+<li>O número de <strong>cada cidade</strong> é a média dos conjuntos que a atendem, com peso pelo número de clientes de cada conjunto que fica na cidade. Um conjunto pode atender várias cidades. A ANEEL diz quais, mas não quantos clientes ficam em cada uma. Estimamos essa parte pela fatia dos clientes atingidos por quedas do conjunto em cada cidade, com o registro de interrupções mais recente. Por isso, a página de uma cidade pode listar regiões de cidades vizinhas, com a parte estimada que fica nela. Para Sorocaba (SP), o cálculo dá 3,3 horas em 2025. A CPFL divulgou 2,9 horas.</li>
+<li>O ano usa a soma dos 12 meses. O ano corrente mostra os meses já publicados pela ANEEL, que costuma ter alguns meses de atraso.</li>
+<li><strong>Conta oficial</strong> é o DEC/FEC apurado como manda a regulação (sem dias críticos, situações de emergência e falhas de fora da rede de distribuição). <strong>Com temporais</strong> soma todas essas parcelas.</li>
+<li>Nas causas e nos maiores apagões, tiramos os registros que não são falta de energia na rede: corte por falta de pagamento, defeito só na instalação do cliente e obras pedidas pelo próprio cliente.</li>
+<li>A <strong>tarifa</strong> é a residencial convencional (subgrupo B1), soma da TE e da TUSD, sem impostos, iluminação pública e bandeira tarifária.</li>
+<li>A base da ANEEL repete cada linha dos indicadores. Removemos as repetições antes de somar. Com isso, a média da CPFL Piratininga em 2025 dá 3,86 horas, o mesmo número divulgado pela distribuidora.</li>
+<li>Cidades atendidas por cooperativas de eletrificação não aparecem nas bases da ANEEL.</li>
+</ul>
+<h2>Código aberto</h2>
+<p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
+Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
+</div>
+</main>
+<footer class="rodape">
+  <div class="conteudo">
+    <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a> e malha
+    municipal do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    com a ANEEL ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
+    <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
+    <p class="hospedado">Hospedado no Brasil pela <a href="https://zenifra.com/?utm_source=faltadeluz&amp;utm_medium=rodape" rel="noopener"><strong>Zenifra</strong></a>.</p>
+  </div>
+</footer>
+<script src="/assets/busca.js" defer></script>
+
+</body>
+</html>

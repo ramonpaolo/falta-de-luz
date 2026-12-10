@@ -44,10 +44,21 @@
       const caminho = d3.geoPath(projecao);
       const g = svg.append("g");
       const formas = g
+        .append("g")
         .selectAll("path")
         .data(geo.features)
         .join("path")
+        .attr("class", "mun")
         .attr("d", caminho);
+      // Divisas dos estados: os 2 primeiros dígitos do código IBGE são a UF.
+      const uf = (f) => String(f.properties.codarea || f.id).slice(0, 2);
+      g.append("path")
+        .attr("class", "divisa-uf")
+        .attr("d", caminho(topojson.mesh(topo, objeto, (a, b) => a !== b && uf(a) !== uf(b))));
+      g.append("path")
+        .attr("class", "divisa-uf")
+        .attr("d", caminho(topojson.mesh(topo, objeto, (a, b) => a === b)));
+      const camadaRotulos = g.append("g").attr("class", "rotulos");
 
       const codigo = (f) => String(f.properties.codarea || f.id);
       const valor = (f) => {
@@ -95,15 +106,61 @@
           if (m) location.href = `/cidade/${m[3]}/`;
         });
 
+      // Nomes das cidades: só aparecem quando cabem dentro do desenho da cidade.
+      const rotulaveis = geo.features
+        .map((f) => {
+          const m = porCod.get(codigo(f));
+          const [[x0, y0], [x1, y1]] = caminho.bounds(f);
+          const [x, y] = caminho.centroid(f);
+          return { cod: codigo(f), nome: m ? m[1] : null, x, y, w: x1 - x0, h: y1 - y0 };
+        })
+        .filter((d) => d.nome && Number.isFinite(d.x))
+        .sort((a, b) => b.w * b.h - a.w * a.h);
+      const FONTE = 13;
+      let transformacao = d3.zoomIdentity;
+      let agendado = false;
+
+      function rotular() {
+        agendado = false;
+        const r = svg.node().getBoundingClientRect();
+        const escala = Math.min(r.width / largura, r.height / altura) * transformacao.k;
+        const visiveis = [];
+        if (transformacao.k >= 2) {
+          for (const d of rotulaveis) {
+            const larguraTexto = d.nome.length * FONTE * 0.58 + 6;
+            if (d.w * escala < larguraTexto || d.h * escala < FONTE + 4) continue;
+            const sx = transformacao.applyX(d.x);
+            const sy = transformacao.applyY(d.y);
+            if (sx < 0 || sx > largura || sy < 0 || sy > altura) continue;
+            visiveis.push(d);
+            if (visiveis.length >= 350) break;
+          }
+        }
+        camadaRotulos
+          .selectAll("text")
+          .data(visiveis, (d) => d.cod)
+          .join("text")
+          .attr("x", (d) => d.x)
+          .attr("y", (d) => d.y)
+          .attr("font-size", FONTE / escala)
+          .attr("stroke-width", 3 / escala)
+          .text((d) => d.nome);
+      }
+
       const zoom = d3
         .zoom()
-        .scaleExtent([1, 40])
+        .scaleExtent([1, 60])
         .translateExtent([[0, 0], [largura, altura]])
         .on("zoom", (ev) => {
+          transformacao = ev.transform;
           g.attr("transform", ev.transform);
-          formas.style("stroke-width", 0.15 / ev.transform.k);
+          if (!agendado) {
+            agendado = true;
+            requestAnimationFrame(rotular);
+          }
         });
       svg.call(zoom);
+      window.addEventListener("resize", () => requestAnimationFrame(rotular));
 
       selMetrica.addEventListener("change", pintar);
       selAno.addEventListener("change", pintar);

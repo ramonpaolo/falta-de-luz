@@ -124,8 +124,10 @@ h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .controles select { margin-left: 6px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--linha); font-size: .95rem; background: #fff; }
 .mapa-caixa { position: relative; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
 #mapa-svg { display: block; width: 100%; height: min(78vh, 720px); cursor: grab; touch-action: none; }
-#mapa-svg path { stroke: #fff; stroke-width: .15; }
-#mapa-svg path:hover { stroke: var(--escuro); stroke-width: 1; }
+#mapa-svg path.mun { stroke: rgba(15, 23, 42, .5); stroke-width: .6px; vector-effect: non-scaling-stroke; }
+#mapa-svg path.mun:hover { stroke: var(--escuro); stroke-width: 2px; }
+#mapa-svg path.divisa-uf { fill: none; stroke: rgba(15, 23, 42, .75); stroke-width: 1.1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#mapa-svg .rotulos text { fill: #0f172a; stroke: rgba(255, 255, 255, .9); paint-order: stroke; stroke-linejoin: round; text-anchor: middle; dominant-baseline: middle; font-weight: 600; pointer-events: none; }
 .dica { position: absolute; pointer-events: none; background: var(--escuro); color: #fff; padding: 8px 12px; border-radius: 10px; font-size: .9rem; max-width: 260px; box-shadow: 0 8px 20px rgba(0,0,0,.25); }
 .dica strong { color: var(--amarelo); }
 .legenda-mapa { position: absolute; left: 14px; bottom: 14px; background: rgba(255,255,255,.95); border: 1px solid var(--linha); border-radius: 10px; padding: 8px 10px; font-size: .8rem; }

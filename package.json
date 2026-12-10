@@ -5,7 +5,7 @@
   "description": "Quanto tempo cada cidade do Brasil fica sem energia, com dados abertos da ANEEL",
   "license": "MIT",
   "scripts": {
-    "start": "serve site -l tcp://0.0.0.0:${PORT:-3000} --no-port-switching"
+    "start": "node node_modules/serve/build/main.js site -l tcp://0.0.0.0:${PORT:-3000} --no-port-switching -L"
   },
   "dependencies": {
     "serve": "14.2.5"

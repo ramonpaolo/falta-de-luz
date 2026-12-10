@@ -8,7 +8,7 @@
     "start": "node node_modules/serve/build/main.js site -l tcp://0.0.0.0:${PORT:-3000} --no-port-switching -L"
   },
   "dependencies": {
-    "serve": "14.2.5"
+    "serve": "14.2.8"
   },
   "engines": {
     "node": ">=20"

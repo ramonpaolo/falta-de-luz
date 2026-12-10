@@ -184,6 +184,8 @@ def test_paginas(base, tmp_path):
     vazio = pagina_cidade(d["municipios"][3500105], d | {"tarifa_media": 0.7}, "https://exemplo.com")
     assert "não publica indicadores" in vazio
 
+    (tmp_path / "site" / "assets").mkdir(parents=True)
+    (tmp_path / "site" / "assets" / "mapa.js").write_text("// mapa")
     cache = tmp_path / "cache"
     cache.mkdir()
     (cache / "ibge-malha.json").write_text('{"type":"Topology","objects":{}}')
@@ -194,3 +196,4 @@ def test_paginas(base, tmp_path):
     resumo = json.loads((saida / "data" / "resumo.json").read_text())
     assert resumo["ref"] == 2025 and resumo["mesesAtual"] == 10
     assert "https://exemplo.com/cidade/votorantim-sp/" in (saida / "sitemap.xml").read_text()
+    assert '/assets/mapa.js?v=' in (saida / "index.html").read_text()

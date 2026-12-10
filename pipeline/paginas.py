@@ -20,6 +20,14 @@ NOMES_UF = {
 
 CONSUMO_EXEMPLO = 150  # kWh por mês, para estimar a conta
 
+# Versão de cada arquivo de assets/ (hash do conteúdo), para o CDN não servir cópia antiga.
+VERSOES: dict[str, str] = {}
+
+
+def asset(nome: str) -> str:
+    v = VERSOES.get(nome)
+    return f"/assets/{nome}?v={v}" if v else f"/assets/{nome}"
+
 RAIO = ('<svg class="raio" viewBox="0 0 24 24" aria-hidden="true">'
         '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>')
 
@@ -42,7 +50,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
 <meta property="og:locale" content="pt_BR">
 <meta name="theme-color" content="#111827">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/estilo.css">
+<link rel="stylesheet" href="{asset('estilo.css')}">
 {extra_head}
 </head>
 <body>
@@ -73,7 +81,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
     <p class="hospedado">Hospedado no Brasil pela <a href="https://zenifra.com/?utm_source=faltadeluz&amp;utm_medium=rodape" rel="noopener"><strong>Zenifra</strong></a>.</p>
   </div>
 </footer>
-<script src="/assets/busca.js" defer></script>
+<script src="{asset('busca.js')}" defer></script>
 {scripts}
 </body>
 </html>
@@ -402,7 +410,7 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 </div>"""
     scripts = ('<script src="/vendor/d3.min.js" defer></script>'
                '<script src="/vendor/topojson-client.min.js" defer></script>'
-               '<script src="/assets/mapa.js" defer></script>')
+               f'<script src="{asset("mapa.js")}" defer></script>')
     return layout("Falta de Luz: quanto tempo a sua cidade fica sem energia",
                   f"Mapa da falta de energia no Brasil: horas sem luz e quedas por cidade e por região, causas e tarifa, com dados oficiais da ANEEL até {atual}.",
                   corpo, "/", site_url, scripts=scripts)

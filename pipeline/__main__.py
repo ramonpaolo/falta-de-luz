@@ -35,6 +35,9 @@ def resumo_json(d: dict, gerado: str) -> dict:
 
 
 def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) -> int:
+    import hashlib
+    for arq in (saida / "assets").glob("*"):
+        paginas.VERSOES[arq.name] = hashlib.md5(arq.read_bytes()).hexdigest()[:8]
     for pasta in ("cidade", "estado", "sobre", "data"):
         shutil.rmtree(saida / pasta, ignore_errors=True)
     (saida / "data").mkdir(parents=True, exist_ok=True)

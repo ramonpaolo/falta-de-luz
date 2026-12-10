@@ -28,6 +28,9 @@ def asset(nome: str) -> str:
     v = VERSOES.get(nome)
     return f"/assets/{nome}?v={v}" if v else f"/assets/{nome}"
 
+# Verificação do Google Search Console (propriedade https://falta-de-luz.clients.zenifra.com/).
+GOOGLE_VERIFICACAO = '<meta name="google-site-verification" content="v6_sIQzsDmKIoPCGn7SsdoMoA4Od8Or0WckVCdtUfeU">'
+
 RAIO = ('<svg class="raio" viewBox="0 0 24 24" aria-hidden="true">'
         '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>')
 
@@ -413,7 +416,7 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
                f'<script src="{asset("mapa.js")}" defer></script>')
     return layout("Falta de Luz: quanto tempo a sua cidade fica sem energia",
                   f"Mapa da falta de energia no Brasil: horas sem luz e quedas por cidade e por região, causas e tarifa, com dados oficiais da ANEEL até {atual}.",
-                  corpo, "/", site_url, scripts=scripts)
+                  corpo, "/", site_url, extra_head=GOOGLE_VERIFICACAO, scripts=scripts)
 
 
 def pagina_sobre(d: dict, site_url: str, gerado: str) -> str:

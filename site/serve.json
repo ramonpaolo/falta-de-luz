@@ -33,6 +33,15 @@
           "value": "public, max-age=2592000"
         }
       ]
+    },
+    {
+      "source": "*.@(txt|xml)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
     }
   ]
 }

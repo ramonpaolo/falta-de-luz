@@ -86,3 +86,28 @@
     });
   }
 })();
+
+// Link para o mesmo lugar no Fora do Ar (quedas de internet), nas páginas geradas antes dele existir.
+(() => {
+  const m = location.pathname.match(/^\/cidade\/([a-z0-9-]+)\/?$/);
+  const h1 = document.querySelector("main h1");
+  if (m && h1 && !document.querySelector("[data-cruzado]")) {
+    const nome = h1.childNodes[0].textContent.replace("Falta de energia em", "").trim();
+    const a = document.createElement("a");
+    a.className = "cruzado-cidade";
+    a.dataset.cruzado = "";
+    a.rel = "noopener";
+    a.href = `https://fora-do-ar.clients.zenifra.com/cidade/${m[1]}/`;
+    a.textContent = `📶 E a internet? Veja quanto tempo a internet fixa e a rede móvel ficaram fora do ar em ${nome} →`;
+    (document.querySelector(".destaque") || h1).after(a);
+  }
+  const menu = document.querySelector(".menu");
+  if (menu && !menu.querySelector('a[href^="https://fora-do-ar"]')) {
+    const l = document.createElement("a");
+    l.href = "https://fora-do-ar.clients.zenifra.com/";
+    l.rel = "noopener";
+    l.textContent = "Internet";
+    menu.appendChild(l);
+  }
+})();
+

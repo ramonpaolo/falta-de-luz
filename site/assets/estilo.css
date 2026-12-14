@@ -142,3 +142,7 @@ h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .rodape { background: var(--escuro); color: #94a3b8; padding: 26px 0; margin-top: 50px; font-size: .9rem; }
 .rodape a { color: #e2e8f0; }
 .hospedado strong { color: var(--amarelo); }
+
+.cruzado-cidade { display: block; margin: 0 0 18px; padding: 14px 18px; border-radius: var(--raio); background: #ecfeff; border: 1px solid #a5f3fc; color: #0e7490; font-weight: 600; text-decoration: none; }
+.cruzado-cidade:hover { background: #cffafe; }
+.cruzado a strong { color: #67e8f9; }

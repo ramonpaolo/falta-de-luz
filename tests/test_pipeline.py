@@ -180,6 +180,7 @@ def test_paginas(base, tmp_path):
     assert "Falta de energia em Sorocaba" in html
     assert "9 h 36 min" in html  # média ponderada de 2025
     assert "R$ 0,759" in html
+    assert "https://fora-do-ar.clients.zenifra.com/cidade/sorocaba-sp/" in html
     assert "acima do limite" in html  # conjunto 1: 6 h contra limite de 5 h
     vazio = pagina_cidade(d["municipios"][3500105], d | {"tarifa_media": 0.7}, "https://exemplo.com")
     assert "não publica indicadores" in vazio

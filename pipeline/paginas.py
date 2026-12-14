@@ -64,6 +64,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
       <a href="/sobre/">Sobre os dados</a>
+      <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
     <form class="busca" role="search" data-busca>
       <label class="sr" for="busca-topo">Buscar cidade</label>
@@ -81,6 +82,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
     municipal do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
     com a ANEEL ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
+    <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>
     <p class="hospedado">Hospedado no Brasil pela <a href="https://zenifra.com/?utm_source=faltadeluz&amp;utm_medium=rodape" rel="noopener"><strong>Zenifra</strong></a>.</p>
   </div>
 </footer>
@@ -300,6 +302,7 @@ de eletrificação, que fica fora da base.</p></div>"""
 <nav class="trilha"><a href="/">Brasil</a> › <a href="/estado/{uf.lower()}/">{esc(NOMES_UF[uf])}</a> › {esc(nome)}</nav>
 <h1>Falta de energia em {esc(nome)} <span class="uf">{uf}</span></h1>
 {destaque}
+<a class="cruzado-cidade" data-cruzado href="https://fora-do-ar.clients.zenifra.com/cidade/{m['slug']}/" rel="noopener">📶 E a internet? Veja quanto tempo a internet fixa e a rede móvel ficaram fora do ar em {esc(nome)} →</a>
 {parcial}
 <section class="secao"><h2>Horas sem luz por ano</h2>
 {grafico_anos(m, br, d['anos'])}

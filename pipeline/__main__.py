@@ -87,7 +87,7 @@ def main() -> None:
     if args.baixar:
         baixar_tudo(cache, ano_atual)
 
-    site_url = os.environ.get("SITE_URL", "https://faltadeluz.clients.zenifra.com")
+    site_url = os.environ.get("SITE_URL") or "https://falta-de-luz.clients.zenifra.com"
     con = dados.conectar(os.environ.get("DUCKDB_MEMORIA", "5GB"))
     print("indicadores…")
     dados.carregar_indicadores(con, cache / "indicadores.parquet")

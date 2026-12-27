@@ -5,6 +5,11 @@ on:
     # Todo dia 16, às 06:00 (horário de Brasília). A ANEEL atualiza as bases no meio do mês.
     - cron: "0 9 16 * *"
   workflow_dispatch:
+    inputs:
+      so_bdgd:
+        description: Só refazer a soma do consumo por cidade (BDGD), sem gerar o site
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,7 +30,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q tests
+      - name: Consumo por cidade (BDGD, só quando a ANEEL publica base nova)
+        env:
+          DUCKDB_MEMORIA: 5GB
+        run: python -m pipeline.bdgd --cache cache --saida dados
       - name: Baixar fontes e gerar o site
+        if: ${{ !inputs.so_bdgd }}
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           DUCKDB_MEMORIA: 5GB
@@ -34,7 +44,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site
+          git add site dados
           if git diff --cached --quiet; then
             echo "Nada mudou."
           else

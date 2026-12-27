@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -25,6 +27,16 @@ ANEEL = [
     ("tarifas.csv", "tarifas-distribuidoras-energia-eletrica",
      "tarifas-homologadas-distribuidoras-energia-eletrica.csv"),
 ]
+SIDRA = "https://apisidra.ibge.gov.br/values/t/{tabela}/n6/all/v/{variavel}/p/last%201?formato=json"
+# (arquivo no cache, tabela e variável do SIDRA): população estimada, domicílios ocupados (Censo) e PIB.
+IBGE_SIDRA = [
+    ("ibge-populacao.json", 6579, 9324),
+    ("ibge-domicilios.json", 4712, 381),
+    ("ibge-pib.json", 5938, 37),
+]
+EPE_PAGINA = "https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica"
+GERACAO = "relacao-de-empreendimentos-de-geracao-distribuida"
+SAMP = "samp"
 INTERRUPCOES = "interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao"
 
 # Páginas públicas de cada fonte, citadas no site.
@@ -33,6 +45,13 @@ PAGINAS = {
     "interrupcoes": "https://dadosabertos.aneel.gov.br/dataset/interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao",
     "municipios": "https://dadosabertos.aneel.gov.br/dataset/indqual-municipio",
     "tarifas": "https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica",
+    "epe": EPE_PAGINA,
+    "samp": "https://dadosabertos.aneel.gov.br/dataset/samp",
+    "bdgd": "https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd",
+    "geracao": "https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida",
+    "populacao": "https://sidra.ibge.gov.br/tabela/6579",
+    "domicilios": "https://sidra.ibge.gov.br/tabela/4712",
+    "pib": "https://sidra.ibge.gov.br/tabela/5938",
     "ibge": "https://servicodados.ibge.gov.br/api/docs/malhas?versao=3",
 }
 
@@ -49,6 +68,16 @@ def recursos(dataset: str) -> dict[str, str]:
     with _abrir(CKAN + dataset) as r:
         dados = json.load(r)["result"]
     return {res["name"]: res["url"] for res in dados["resources"]}
+
+
+def url_epe() -> str:
+    """A EPE troca o nome da planilha de tempos em tempos; o link vem da página."""
+    with _abrir(EPE_PAGINA) as r:
+        html = r.read().decode("utf-8", "replace")
+    for href in re.findall(r'href="([^"]+\.xlsx)"', html, flags=re.I):
+        if "CONSUMO" in href.upper() and "MENSAL" in href.upper():
+            return urllib.parse.urljoin(EPE_PAGINA, href)
+    raise RuntimeError("EPE: não achei a planilha de consumo mensal na página")
 
 
 def baixar(url: str, destino: Path) -> None:
@@ -80,6 +109,14 @@ def baixar_tudo(cache: Path, ano_atual: int, forcar: bool = False) -> None:
         disponiveis = por_dataset.setdefault(INTERRUPCOES, recursos(INTERRUPCOES))
         if nome in disponiveis:
             pendentes.append((f"interrupcoes-{ano}.parquet", disponiveis[nome]))
+    samp = recursos(SAMP)
+    for ano in anos_interrupcoes(ano_atual):
+        if f"samp-{ano}.parquet" in samp:
+            pendentes.append((f"samp-{ano}.parquet", samp[f"samp-{ano}.parquet"]))
+    pendentes.append(("geracao.parquet", recursos(GERACAO)["empreendimento-geracao-distribuida.parquet"]))
+    pendentes.append(("epe.xlsx", url_epe()))
+    for arquivo, tabela, variavel in IBGE_SIDRA:
+        pendentes.append((arquivo, SIDRA.format(tabela=tabela, variavel=variavel)))
     pendentes.append(("ibge-malha.json", IBGE_MALHA))
     pendentes.append(("ibge-municipios.json", IBGE_MUNICIPIOS))
 

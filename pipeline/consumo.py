@@ -157,20 +157,55 @@ def ler_sidra(caminho: Path) -> tuple[dict[int, float], int]:
 
 # ------------------------------------------------------------- energia solar
 
-def ler_solar(con, parquet: Path) -> dict[int, dict]:
-    return {mun: {"sistemas": n, "casas": c, "kw": kw, "anos": dict(zip(anos, kws))}
-            for mun, n, c, kw, anos, kws in con.execute(f"""
+def ler_solar(con, parquet: Path, ibge_json: Path) -> dict[int, dict]:
+    """Sistemas solares por cidade.
+
+    Parte dos cadastros está na cidade errada por causa de nomes parecidos (Santa Clara
+    d'Oeste, com 949 casas, tem centenas de sistemas com CEP de Santa Bárbara d'Oeste).
+    O sistema vai para outra cidade, de outra região do país, quando na mesma faixa de CEP
+    (5 primeiros dígitos):
+    - a maioria dos sistemas é dessa outra cidade; ou
+    - o nome dela está contido no nome da cidade cadastrada, no mesmo estado
+      ("São José da Varginha" com CEP de "Varginha").
+    """
+    con.execute("CREATE OR REPLACE TABLE regiao (mun INT, regiao INT, nome VARCHAR)")
+    con.executemany("INSERT INTO regiao VALUES (?, ?, ?)", [
+        (int(m["id"]), int(m["regiao-imediata"]["regiao-intermediaria"]["id"]), slug(m["nome"]))
+        for m in json.loads(ibge_json.read_text(encoding="utf-8"))])
+    con.execute(f"""
+        CREATE OR REPLACE TABLE solar AS
         WITH g AS (
-          SELECT CodMunicipioIbge::INT AS mun, year(DthAtualizaCadastralEmpreend) AS ano,
-                 count(*) AS n, sum(MdaPotenciaInstaladaKW) AS kw,
+          SELECT CodMunicipioIbge::INT AS mun, left(lpad(trim(CodCEP), 8, '0'), 5) AS cep,
+                 year(DthAtualizaCadastralEmpreend) AS ano, MdaPotenciaInstaladaKW AS kw,
                  -- Só painel na própria casa: há fazendas solares registradas em nome de residências.
-                 count(*) FILTER (WHERE trim(CodClasseConsumo) IN ('RE', 'REBR')
-                                  AND DscModalidadeHabilitado = 'Geracao na propria UC') AS casas
+                 trim(CodClasseConsumo) IN ('RE', 'REBR')
+                   AND DscModalidadeHabilitado = 'Geracao na propria UC' AS casa
           FROM read_parquet({_q(parquet)})
           WHERE trim(SigTipoGeracao) = 'UFV' AND CodMunicipioIbge IS NOT NULL
-          GROUP BY 1, 2)
+        ), n AS (SELECT cep, mun, count(*) AS n FROM g GROUP BY 1, 2
+        ), t AS (SELECT cep, arg_max(mun, n) AS dona, max(n) AS maior, sum(n) AS total FROM n GROUP BY 1
+        ), nome AS (
+          SELECT a.cep, a.mun, arg_max(b.mun, b.n) AS dona
+          FROM n a JOIN regiao ra ON ra.mun = a.mun
+          JOIN n b ON b.cep = a.cep AND b.mun // 100000 = a.mun // 100000
+          JOIN regiao rb ON rb.mun = b.mun AND rb.regiao <> ra.regiao
+          WHERE ends_with(ra.nome, '-' || rb.nome) OR starts_with(ra.nome, rb.nome || '-')
+          GROUP BY 1, 2
+        ), certo AS (
+          SELECT n.cep, n.mun,
+                 CASE WHEN nome.dona IS NOT NULL THEN nome.dona
+                      WHEN t.maior > 0.5 * t.total AND r1.regiao <> r2.regiao THEN t.dona
+                      ELSE n.mun END AS cidade
+          FROM n JOIN t USING (cep)
+          LEFT JOIN nome ON nome.cep = n.cep AND nome.mun = n.mun
+          LEFT JOIN regiao r1 ON r1.mun = n.mun LEFT JOIN regiao r2 ON r2.mun = t.dona)
+        SELECT coalesce(c.cidade, g.mun) AS mun, g.ano, count(*) AS n, count(*) FILTER (WHERE casa) AS casas,
+               sum(kw) AS kw, count(*) FILTER (WHERE c.cidade <> g.mun) AS trocados
+        FROM g LEFT JOIN certo c ON c.cep = g.cep AND c.mun = g.mun GROUP BY 1, 2""")
+    return {mun: {"sistemas": n, "casas": c, "kw": kw, "anos": dict(zip(anos, kws))}
+            for mun, n, c, kw, anos, kws in con.execute("""
         SELECT mun, sum(n)::BIGINT, sum(casas)::BIGINT, sum(kw), list(ano ORDER BY ano), list(kw ORDER BY ano)
-        FROM g GROUP BY 1""").fetchall()}
+        FROM solar GROUP BY 1""").fetchall()}
 
 
 # ---------------------------------------------------------------------- BDGD
@@ -180,7 +215,8 @@ def ler_bdgd(pasta: Path) -> tuple[dict[int, dict], dict]:
     out: dict[int, dict] = defaultdict(dict)
     with open(pasta / "bdgd-municipios.csv", encoding="utf-8", newline="") as f:
         for l in csv.DictReader(f):
-            out[int(l["mun"])][l["classe"]] = {"ligacoes": int(l["ligacoes"]), "kwh": float(l["kwh"])}
+            out[int(l["mun"])][l["classe"]] = {"ligacoes": int(l["ligacoes"]), "kwh": float(l["kwh"]),
+                                                "kwh_alta": float(l["kwh_alta"])}
     return dict(out), meta
 
 
@@ -213,7 +249,7 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
     pop, ano_pop = ler_sidra(cache / "ibge-populacao.json")
     dom, ano_dom = ler_sidra(cache / "ibge-domicilios.json")
     pib, ano_pib = ler_sidra(cache / "ibge-pib.json")
-    solar = ler_solar(con, cache / "geracao.parquet")
+    solar = ler_solar(con, cache / "geracao.parquet", cache / "ibge-municipios.json")
     bdgd, meta = ler_bdgd(pasta_dados)
     ano_pj = int(meta["posicao"][:4])
 
@@ -272,7 +308,9 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
             "nao_entregue": None,
         }
         if pj and casas and ref and ref["meses"] == 12 and ref["dec_total"]:
-            c["nao_entregue"] = (pj + casas) / HORAS_ANO * ref["dec_total"]
+            # Quem é ligado em alta tensão não depende da rede dos bairros, onde o DEC é medido.
+            alta = sum(x["kwh_alta"] for x in classes.values())
+            c["nao_entregue"] = (pj - alta + casas) / HORAS_ANO * ref["dec_total"]
         m["consumo"] = c
 
     for campo, chave in (("solar_pct", "pos_solar"), ("pj_por_pessoa", "pos_pj")):

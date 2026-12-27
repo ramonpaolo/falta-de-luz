@@ -186,3 +186,9 @@ h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .ordenavel th[aria-sort="descending"] button::after { content: " ↓"; }
 .ordenavel th[aria-sort="ascending"] button::after { content: " ↑"; }
 @media (max-width: 720px) { .colunas { gap: 2px; } .dispersao { height: 460px; } .ponto-uf { width: 22px; height: 22px; font-size: .6rem; } }
+.grade.dupla { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.lista-cidades li::after { content: ""; display: block; clear: both; }
+.ordenavel th { vertical-align: bottom; }
+.ordenavel th.n { white-space: normal; }
+.ordenavel td:first-child { white-space: nowrap; }
+@media (max-width: 720px) { .topo-valor.primeiro { display: none; } .ordenavel th.n { min-width: 96px; } }

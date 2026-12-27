@@ -12,8 +12,13 @@ CLASSES = [("casas", "Casas"), ("industria", "Indústria"), ("comercio", "Comér
 POP_MINIMA = 20_000  # para rankings de cidades: tira distorções de cidades muito pequenas
 
 
-def compara(valor: float | None, base: float | None, nome: str) -> str:
-    """'18% acima da média do Brasil'."""
+def compara(valor: float | None, base: float | None, nome: str, inicio: bool = False) -> str:
+    """'18% acima da média do Brasil'; com inicio=True, começa com maiúscula."""
+    t = _compara(valor, base, nome)
+    return t[:1].upper() + t[1:] if inicio else t
+
+
+def _compara(valor: float | None, base: float | None, nome: str) -> str:
     if not valor or not base:
         return ""
     dif = 100 * (valor / base - 1)
@@ -49,7 +54,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
             origem = f'Média das casas de {esc(uf)} nos 12 meses até {mes_ano(*g["fim"])}.'
         cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Cada casa usa em média</p>
 <p class="grande">{num(c['casa'], 0)}<small> kWh por mês</small></p>
-<p>{compara(c['casa'], c['casa_brasil'], 'média do Brasil').capitalize()} ({num(c['casa_brasil'], 0)} kWh).</p>
+<p>{compara(c['casa'], c['casa_brasil'], 'média do Brasil', True)} ({num(c['casa_brasil'], 0)} kWh).</p>
 <p class="nota">{origem} A ANEEL não publica o consumo das casas por cidade.</p></div>""")
 
     if c["pj"]:
@@ -57,7 +62,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
         por_pessoa = ""
         if c["pj_por_pessoa"]:
             por_pessoa = (f'<p>São {num(c["pj_por_pessoa"], 0)} kWh por morador, '
-                          f'{compara(c["pj_por_pessoa"], br["pj"]["por_pessoa"], "média do Brasil").replace("igual à", "igual à")} '
+                          f'{compara(c["pj_por_pessoa"], br["pj"]["por_pessoa"], "média do Brasil")} '
                           f'({num(br["pj"]["por_pessoa"], 0)} kWh).</p>')
         cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Empresas e setor público usaram em {g['ano_pj']}</p>
 <p class="grande">{energia(c['pj']).replace(' ', '<small> ', 1)}</small></p>
@@ -73,7 +78,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
             pos = c.get("pos_solar")
             rank = f' É a {pos[0]}ª cidade com mais painéis por casa entre {pos[1]} de {esc(uf)}.' if pos else ""
             cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Casas com painel solar</p>
-{frase}<p>São {num(s['casas'], 0)} casas com painel no telhado ({num(c['solar_pct'], 1)}%). Média do Brasil: {num(br['solar']['pct'], 1)}%.{rank}</p>
+{frase}<p>São {num(s['casas'], 0)} casas com painel próprio ({num(c['solar_pct'], 1)}%). Média do Brasil: {num(br['solar']['pct'], 1)}%.{rank}</p>
 <p>Somando comércio, indústria e agro, a cidade tem <strong>{num(s['kw'] / 1000, 1)} MW</strong> de energia solar conectada à rede.</p></div>""")
         else:
             cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Energia solar conectada à rede</p>
@@ -98,7 +103,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
                        + '</ul><p class="nota">O consumo das casas da cidade é uma estimativa. <a href="/sobre/#consumo">Como calculamos</a>.</p></div>')
     if not cartoes:
         return ""
-    return (f'<section class="secao" id="consumo"><h2>Quanta energia {esc(m["nome"])} consome</h2><div class="grade">'
+    return (f'<section class="secao" id="consumo"><h2>Quanta energia {esc(m["nome"])} consome</h2><div class="grade dupla">'
             + "".join(cartoes) + '</div><p class="nota"><a href="/consumo/">Veja o consumo do Brasil e compare os estados</a>.</p></section>')
 
 
@@ -118,7 +123,7 @@ def grafico_classes(anos: dict[int, dict]) -> str:
         v = anos[a]
         dica = f"<strong>{a}: {energia(v['total'] * 1000)}</strong><br>" + "<br>".join(
             f"{esc(n)}: {energia(v[k] * 1000)}" for k, n in CLASSES)
-        rot = f'<span class="topo-valor">{energia(v["total"] * 1000)}</span>' if i in (0, len(lista) - 1) else ""
+        rot = f'<span class="topo-valor{" primeiro" if i == 0 else ""}">{energia(v["total"] * 1000)}</span>' if i in (0, len(lista) - 1) else ""
         pilha = "".join(f'<span class="c-{k}" style="flex-grow:{v[k]:.0f}"></span>' for k, _ in reversed(CLASSES))
         ano = f"<small>{a}</small>" if (lista[-1] - a) % 3 == 0 else "<small></small>"
         cols.append(f'<div class="col" tabindex="0" data-dica="{esc(dica)}">{rot}'
@@ -173,7 +178,7 @@ def bloco_estado(uf: str, d: dict) -> str:
 <div class="cartao numero-cartao"><p class="rotulo">Nos 12 meses até {mes_ano(*g['fim'])}</p><p class="grande">{energia(e['mwh'] * 1000).replace(' ', '<small> ', 1)}</small></p>
 <p>{var} É {num(100 * e['mwh'] / br['mwh'], 1)}% do consumo do Brasil.</p></div>
 <div class="cartao numero-cartao"><p class="rotulo">Cada casa usa em média</p><p class="grande">{num(e['casa'], 0)}<small> kWh por mês</small></p>
-<p>{compara(e['casa'], br['casa'], 'média do Brasil').capitalize()} ({num(br['casa'], 0)} kWh).</p></div>
+<p>{compara(e['casa'], br['casa'], 'média do Brasil', True)} ({num(br['casa'], 0)} kWh).</p></div>
 <div class="cartao numero-cartao"><p class="rotulo">Casas com painel solar</p><p class="grande">{num(e['solar']['pct'], 1)}<small>%</small></p>
 <p>São {num(e['solar']['casas'], 0)} casas. Média do Brasil: {num(br['solar']['pct'], 1)}%.</p></div>
 </div>
@@ -303,7 +308,7 @@ def sobre_consumo(d: dict) -> str:
 <li><strong>Média por casa em cada cidade</strong>: é a média da distribuidora que atende a cidade, da base de <a href="{PAGINAS['samp']}" rel="noopener">mercado das distribuidoras da ANEEL (SAMP)</a>. Todas as cidades da mesma distribuidora têm o mesmo número. Tiramos as casas com painel solar, porque elas aparecem com o consumo já descontado.</li>
 <li><strong>Empresas e setor público por cidade</strong>: soma do consumo de cada ligação com CNPJ na <a href="{PAGINAS['bdgd']}" rel="noopener">BDGD da ANEEL</a>, com o ano de {g['ano_pj']}. A ANEEL só abre os dados de pessoas jurídicas. Tiramos {num(bt.get('descartadas', 0), 0)} ligações de baixa tensão com mais de 2 GWh no ano, valor impossível para esse tipo de ligação.</li>
 <li><strong>Consumo das casas da cidade</strong> (usado só no total da cidade e na energia perdida com as quedas): estimativa. Multiplicamos os domicílios ocupados do <a href="{PAGINAS['domicilios']}" rel="noopener">Censo {g['ano_dom']}</a> pelo número de ligações por domicílio no estado e pela média por casa da distribuidora. Comparamos o método com o consumo medido em 521 cidades paulistas em 2024: na soma, a diferença foi de 2%. Em cada cidade, a diferença típica foi de 18%, e é maior em cidades pequenas e de veraneio.</li>
-<li><strong>Energia perdida com as quedas</strong>: consumo médio por hora da cidade vezes as horas sem luz do ano, com os temporais. Supõe que as quedas atingem casas e empresas por igual.</li>
-<li><strong>Casas com painel solar</strong>: sistemas residenciais instalados na própria casa, da <a href="{PAGINAS['geracao']}" rel="noopener">base de geração distribuída da ANEEL</a>, divididos pelo número estimado de ligações residenciais.</li>
+<li><strong>Energia perdida com as quedas</strong>: consumo médio por hora da cidade vezes as horas sem luz do ano, com os temporais. Deixamos de fora as empresas ligadas em alta tensão, que não dependem da rede dos bairros. Para o resto, supomos que as quedas atingem casas e empresas por igual.</li>
+<li><strong>Casas com painel solar</strong>: sistemas residenciais instalados na própria casa, da <a href="{PAGINAS['geracao']}" rel="noopener">base de geração distribuída da ANEEL</a>, divididos pelo número estimado de ligações residenciais. Parte dos cadastros está na cidade errada, por causa de nomes parecidos. Corrigimos pelo CEP.</li>
 <li><strong>Por morador e por PIB</strong>: <a href="{PAGINAS['populacao']}" rel="noopener">população estimada de {g['ano_pop']}</a> e <a href="{PAGINAS['pib']}" rel="noopener">PIB de {g['ano_pib']}</a>, do IBGE. São os anos mais recentes de cada base.</li>
 </ul>"""

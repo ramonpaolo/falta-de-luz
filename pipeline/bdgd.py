@@ -78,7 +78,8 @@ def ler_tensao(con, tensao: str, csv: Path) -> None:
 def gravar(con, saida: Path, meta: dict) -> dict:
     saida.mkdir(parents=True, exist_ok=True)
     con.execute(f"""COPY (
-        SELECT mun, classe, sum(ligacoes)::BIGINT AS ligacoes, round(sum(kwh))::BIGINT AS kwh
+        SELECT mun, classe, sum(ligacoes)::BIGINT AS ligacoes, round(sum(kwh))::BIGINT AS kwh,
+               coalesce(round(sum(kwh) FILTER (WHERE tensao = 'AT')), 0)::BIGINT AS kwh_alta
         FROM uc GROUP BY 1, 2 HAVING sum(ligacoes) > 0 ORDER BY 1, 2
     ) TO {_q(saida / 'bdgd-municipios.csv')} (HEADER, DELIMITER ',')""")
     por_tensao = {t: {"ligacoes": n, "gwh": round(k / 1e6, 1), "descartadas": f, "descartadas_gwh": round(fk / 1e6, 1)}

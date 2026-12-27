@@ -102,6 +102,8 @@
   const horaDe = (min) => `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
 
   let desenharHoje = () => {};
+  let esconderDica = () => {};
+  document.addEventListener("pointerdown", (ev) => ev.target.closest?.("#hoje svg") || esconderDica());
   function montarHoje({ dia, pontos }) {
     const caixa = $("hoje");
     const [, mes, d] = dia.split("-");
@@ -143,7 +145,8 @@
         dica.hidden = true;
         mira.attr("visibility", "hidden");
       };
-      svg.on("pointermove", mover).on("pointerdown", mover).on("pointerleave", sair);
+      svg.on("pointermove", mover).on("pointerdown", mover).on("pointerleave", (ev) => ev.pointerType === "mouse" && sair());
+      esconderDica = sair; // no toque, a dica fica até tocar fora
       const aberta = caixa.querySelector("details")?.open;
       const tabela = document.createElement("details");
       tabela.className = "tabela-dados";

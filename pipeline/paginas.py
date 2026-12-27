@@ -464,7 +464,7 @@ cidade e cada região fica sem energia. Os dados foram atualizados em {data_br(g
 {pg.sobre_geracao(d)}
 <h2>Código aberto</h2>
 <p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
-Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
+Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>, e os do ONS, sob a <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY</a>.</p>
 </div>"""
     return layout("Sobre os dados | Falta de Luz",
                   "De onde vêm e como são calculados os números de falta de energia do site.",

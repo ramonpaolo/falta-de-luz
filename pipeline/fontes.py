@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
 import shutil
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -63,17 +66,36 @@ def _abrir(url: str, timeout: int = 120):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+def tentar(acao, vezes: int = 5, espera: float = 10):
+    """Os sites do governo às vezes cortam a conexão no meio. Tenta de novo, esperando cada vez mais."""
+    for i in range(1, vezes + 1):
+        try:
+            return acao()
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
+                raise
+            if i == vezes:
+                raise
+            print(f"  falhou ({e}); tentativa {i + 1} de {vezes} em {espera * i:.0f} s")
+            time.sleep(espera * i)
+
+
+def ler(url: str) -> bytes:
+    def acao():
+        with _abrir(url) as r:
+            return r.read()
+    return tentar(acao)
+
+
 def recursos(dataset: str) -> dict[str, str]:
     """Nome do recurso -> URL de download, lido da API CKAN da ANEEL."""
-    with _abrir(CKAN + dataset) as r:
-        dados = json.load(r)["result"]
+    dados = json.loads(ler(CKAN + dataset))["result"]
     return {res["name"]: res["url"] for res in dados["resources"]}
 
 
 def url_epe() -> str:
     """A EPE troca o nome da planilha de tempos em tempos; o link vem da página."""
-    with _abrir(EPE_PAGINA) as r:
-        html = r.read().decode("utf-8", "replace")
+    html = ler(EPE_PAGINA).decode("utf-8", "replace")
     for href in re.findall(r'href="([^"]+\.xlsx)"', html, flags=re.I):
         if "CONSUMO" in href.upper() and "MENSAL" in href.upper():
             return urllib.parse.urljoin(EPE_PAGINA, href)
@@ -82,8 +104,14 @@ def url_epe() -> str:
 
 def baixar(url: str, destino: Path) -> None:
     tmp = destino.with_suffix(destino.suffix + ".tmp")
-    with _abrir(url, timeout=600) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f, length=1 << 20)
+
+    def acao():
+        with _abrir(url, timeout=600) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f, length=1 << 20)
+            esperado = r.headers.get("Content-Length")
+            if esperado and f.tell() != int(esperado):
+                raise OSError(f"veio {f.tell()} de {esperado} bytes")
+    tentar(acao)
     os.replace(tmp, destino)
 
 

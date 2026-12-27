@@ -84,9 +84,8 @@ def atualizar(cache: Path, saida: Path, memoria: str = "5GB") -> bool:
     """Refaz dados/ se a ANEEL publicou uma BDGD nova. Devolve se refez."""
     import re
 
-    from .fontes import _abrir, baixar, CKAN
-    with _abrir(CKAN + DATASET) as r:
-        recursos = {x["name"]: x for x in json.load(r)["result"]["resources"]}
+    from .fontes import CKAN, baixar, ler
+    recursos = {x["name"]: x for x in json.loads(ler(CKAN + DATASET))["result"]["resources"]}
     versao = {t: recursos[n]["last_modified"] for t, n in ARQUIVOS.items()}
     atual = saida / "bdgd.json"
     if atual.exists() and json.loads(atual.read_text(encoding="utf-8")).get("versao") == versao:

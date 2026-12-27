@@ -5,18 +5,7 @@ from __future__ import annotations
 import json
 
 from .fontes import PAGINAS
-from .formato import MESES, MESES_CURTOS, data_br, esc, horas, num, periodo_ano, reais, vezes
-
-NOMES_UF = {
-    "AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia",
-    "CE": "Ceará", "DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás",
-    "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul",
-    "MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná",
-    "PE": "Pernambuco", "PI": "Piauí", "RJ": "Rio de Janeiro",
-    "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia",
-    "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo", "SE": "Sergipe",
-    "TO": "Tocantins",
-}
+from .formato import MESES, MESES_CURTOS, NOMES_UF, data_br, esc, horas, num, periodo_ano, reais, vezes
 
 CONSUMO_EXEMPLO = 150  # kWh por mês, para estimar a conta
 

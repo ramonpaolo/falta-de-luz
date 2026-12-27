@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sobre os dados | Falta de Luz</title>
 <meta name="description" content="De onde vêm e como são calculados os números de falta de energia do site.">
-<link rel="canonical" href="/sobre/">
+<link rel="canonical" href="https://falta-de-luz.clients.zenifra.com/sobre/">
 <meta property="og:title" content="Sobre os dados | Falta de Luz">
 <meta property="og:description" content="De onde vêm e como são calculados os números de falta de energia do site.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="/sobre/">
+<meta property="og:url" content="https://falta-de-luz.clients.zenifra.com/sobre/">
 <meta property="og:locale" content="pt_BR">
 <meta name="theme-color" content="#111827">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/estilo.css?v=9e45bfe7">
+<link rel="stylesheet" href="/assets/estilo.css?v=ed912f4b">
 
 </head>
 <body>
@@ -23,6 +23,7 @@
     <nav class="menu">
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
+      <a href="/consumo/">Consumo</a>
       <a href="/sobre/">Sobre os dados</a>
       <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
@@ -37,7 +38,7 @@
 <div class="conteudo texto">
 <h1>Sobre os dados</h1>
 <p>Este site reúne dados abertos da Agência Nacional de Energia Elétrica (ANEEL) para mostrar quanto tempo cada
-cidade e cada região fica sem energia. Os dados foram atualizados em 16/12/2026.</p>
+cidade e cada região fica sem energia. Os dados foram atualizados em 27/12/2026.</p>
 <h2>De onde vêm os números</h2>
 <ul>
 <li><a href="https://dadosabertos.aneel.gov.br/dataset/indicadores-coletivos-de-continuidade-dec-e-fec" rel="noopener">Indicadores coletivos de continuidade (DEC e FEC)</a>: horas sem luz e quedas por mês em cada conjunto elétrico, e os limites de cada um.</li>
@@ -57,6 +58,16 @@ cidade e cada região fica sem energia. Os dados foram atualizados em 16/12/2026
 <li>A base da ANEEL repete cada linha dos indicadores. Removemos as repetições antes de somar. Com isso, a média da CPFL Piratininga em 2025 dá 3,86 horas, o mesmo número divulgado pela distribuidora.</li>
 <li>Cidades atendidas por cooperativas de eletrificação não aparecem nas bases da ANEEL.</li>
 </ul>
+<h2 id="consumo">Consumo de energia</h2>
+<ul>
+<li><strong>Brasil e estados</strong>: <a href="https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica" rel="noopener">consumo mensal na rede, da EPE</a>, até outubro de 2026. Não inclui a energia que uma empresa ou casa gera e usa sem passar pela rede.</li>
+<li><strong>Média por casa em cada cidade</strong>: é a média da distribuidora que atende a cidade, da base de <a href="https://dadosabertos.aneel.gov.br/dataset/samp" rel="noopener">mercado das distribuidoras da ANEEL (SAMP)</a>. Todas as cidades da mesma distribuidora têm o mesmo número. Tiramos as casas com painel solar, porque elas aparecem com o consumo já descontado.</li>
+<li><strong>Empresas e setor público por cidade</strong>: soma do consumo de cada ligação com CNPJ na <a href="https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd" rel="noopener">BDGD da ANEEL</a>, com o ano de 2025. A ANEEL só abre os dados de pessoas jurídicas. Tiramos 175 ligações de baixa tensão com mais de 2 GWh no ano, valor impossível para esse tipo de ligação. Também saem os pontos em que uma distribuidora entrega energia a outra, que seriam contados duas vezes. A iluminação das ruas não entra, porque quase nenhuma distribuidora declara. Em 50 cidades, a maioria no Rio de Janeiro, a distribuidora declarou só parte das empresas: a página da cidade avisa, e ela fica fora das comparações. Comparamos o resultado com o consumo medido em 521 cidades paulistas em 2024: na soma, a base ficou 6% abaixo. Ela é de outro ano e não traz as indústrias ligadas direto à transmissão. Em cada cidade, a diferença típica foi de 11%.</li>
+<li><strong>Consumo das casas da cidade</strong> (usado só no total da cidade e na energia perdida com as quedas): estimativa. Multiplicamos os domicílios ocupados do <a href="https://sidra.ibge.gov.br/tabela/4712" rel="noopener">Censo 2022</a> pelo número de ligações por domicílio no estado e pela média por casa da distribuidora. Comparamos o método com o consumo medido em 521 cidades paulistas em 2024: na soma, a diferença foi de 2%. Em cada cidade, a diferença típica foi de 18%, e é maior em cidades pequenas e de veraneio.</li>
+<li><strong>Energia perdida com as quedas</strong>: consumo médio por hora da cidade vezes as horas sem luz do ano, com os temporais. Deixamos de fora as empresas ligadas em alta tensão, que não dependem da rede dos bairros. Para o resto, supomos que as quedas atingem casas e empresas por igual.</li>
+<li><strong>Casas com painel solar</strong>: sistemas residenciais instalados na própria casa, da <a href="https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida" rel="noopener">base de geração distribuída da ANEEL</a>, divididos pelo número estimado de ligações residenciais. Parte dos cadastros está na cidade errada (Ladainha, em Minas Gerais, tem milhares de sistemas com CEP de Uberlândia). Corrigimos pelo CEP.</li>
+<li><strong>Por morador e por PIB</strong>: <a href="https://sidra.ibge.gov.br/tabela/6579" rel="noopener">população estimada de 2026</a> e <a href="https://sidra.ibge.gov.br/tabela/5938" rel="noopener">PIB de 2023</a>, do IBGE. São os anos mais recentes de cada base.</li>
+</ul>
 <h2>Código aberto</h2>
 <p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
 Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
@@ -64,9 +75,9 @@ Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/lice
 </main>
 <footer class="rodape">
   <div class="conteudo">
-    <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a> e malha
-    municipal do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
-    com a ANEEL ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
+    <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a>, da
+    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    com esses órgãos ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
     <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>
     <p class="hospedado">Hospedado no Brasil pela <a href="https://zenifra.com/?utm_source=faltadeluz&amp;utm_medium=rodape" rel="noopener"><strong>Zenifra</strong></a>.</p>

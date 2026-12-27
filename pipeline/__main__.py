@@ -13,11 +13,23 @@ from pathlib import Path
 from . import consumo, dados, paginas
 from .consultas import montar
 from .fontes import anos_interrupcoes, baixar_tudo
+from .formato import NOMES_UF
 
 
 def escrever(caminho: Path, texto: str) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_text(texto, encoding="utf-8")
+
+
+def poucos_meses(d: dict) -> dict[str, list[int]]:
+    """Cidades fora dos rankings de cada ano: com meses faltando, a soma parece menor do que é."""
+    out = {}
+    for ano in d["anos"]:
+        meses = {m["cod"]: m["anos"][ano]["meses"] for m in d["municipios"].values() if ano in m["anos"]}
+        fora = [cod for cod, n in meses.items() if n < max(meses.values()) - 2]
+        if fora:
+            out[str(ano)] = fora
+    return out
 
 
 def resumo_json(d: dict, gerado: str) -> dict:
@@ -33,6 +45,9 @@ def resumo_json(d: dict, gerado: str) -> dict:
         "gerado": gerado, "ref": d["ref"], "atual": d["atual"],
         "mesesAtual": d["brasil"][d["atual"]]["meses"], "anos": d["anos"],
         "brasil": {str(a): v for a, v in d["brasil"].items()},
+        "ufs": {uf: {str(a): [v["dec"], v["fec"], v["dec_total"]] for a, v in anos.items()}
+                for uf, anos in d["ufs"].items() if uf in NOMES_UF},
+        "poucosMeses": poucos_meses(d),
         "municipios": mun,
     }
 

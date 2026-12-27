@@ -90,6 +90,7 @@
           `<div>${met.nome}</div><div class="faixas">${CORES.map((c) => `<span style="background:${c}"></span>`).join("")}</div>` +
           `<div class="valores"><span>${met.fmt(cortes[0])}</span><span>${met.fmt(cortes[cortes.length - 1])}</span></div>`;
         selAno.disabled = met.idx === null;
+        window.__listar?.({ resumo, metrica: selMetrica.value, met, ano: selAno.value, anoTexto: selAno.selectedOptions[0].textContent, fmtHoras });
       }
 
       formas

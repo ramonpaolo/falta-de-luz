@@ -353,6 +353,10 @@ em {vezes(ufd.get('fec'))} quedas. Média do Brasil: {horas(d['brasil'].get(ref,
                   scripts=f'<script src="{asset("graficos.js")}" defer></script>')
 
 
+# Só funciona com JavaScript, então nasce escondido.
+INVERTER = '<button type="button" class="inverter" data-inverter hidden>Ver com menos</button>'
+
+
 def pagina_inicio(d: dict, site_url: str) -> str:
     ref, atual = d["ref"], d["atual"]
     br = d["brasil"][ref]
@@ -369,7 +373,7 @@ def pagina_inicio(d: dict, site_url: str) -> str:
     estados = sorted(d["ufs"].items(), key=lambda kv: -(kv[1].get(ref, {}).get("dec") or 0))
     maximo = max([v.get(ref, {}).get("dec") or 0 for _, v in estados] + [0.01])
     linhas_uf = "".join(
-        f"<tr><td><a href='/estado/{uf.lower()}/'>{esc(NOMES_UF[uf])}</a></td>"
+        f"<tr data-uf='{uf}'><td><a href='/estado/{uf.lower()}/'>{esc(NOMES_UF[uf])}</a></td>"
         f"<td class='n'>{horas(v.get(ref, {}).get('dec'))}</td><td>{_barra(100*(v.get(ref, {}).get('dec') or 0)/maximo)}</td>"
         f"<td class='n'>{vezes(v.get(ref, {}).get('fec'))}</td></tr>" for uf, v in estados if uf in NOMES_UF)
     corpo = f"""<section class="hero"><div class="conteudo">
@@ -400,11 +404,11 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 <p id="carregando" class="carregando">Carregando o mapa…</p></div>
 <p class="nota">Clique numa cidade para ver os detalhes. Role para aproximar. Em cinza, cidades sem dados na ANEEL (em geral, atendidas por cooperativas).</p>
 </section>
-<div class="grade">
-<section class="cartao"><h2>As {len(piores)} cidades com mais tempo sem luz em {ref}</h2><ol class="lista-cidades">{lista(piores)}</ol></section>
-<section class="cartao"><h2>As capitais em {ref}</h2><ol class="lista-cidades">{lista(capitais)}</ol></section>
+<div class="grade" id="listas">
+<section class="cartao" data-lista="cidades"><div class="lista-topo"><h2>As {len(piores)} cidades com mais tempo sem luz em {ref}</h2>{INVERTER}</div><ol class="lista-cidades">{lista(piores)}</ol><p class="nota" data-nota hidden></p></section>
+<section class="cartao" data-lista="capitais" data-codigos="{','.join(str(c) for c in sorted(CAPITAIS))}"><div class="lista-topo"><h2>As capitais com mais tempo sem luz em {ref}</h2>{INVERTER}</div><ol class="lista-cidades">{lista(capitais)}</ol></section>
 </div>
-<section class="secao" id="estados"><h2>Os estados em {ref}</h2>
+<section class="secao" id="estados" data-lista="estados"><div class="lista-topo"><h2>Os estados com mais tempo sem luz em {ref}</h2>{INVERTER}</div>
 <div class="tabela-rolagem"><table class="tabela ranking">
 <thead><tr><th>Estado</th><th class="n">Horas sem luz</th><th></th><th class="n">Quedas</th></tr></thead>
 <tbody>{linhas_uf}</tbody></table></div></section>
@@ -418,6 +422,7 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 </div>"""
     scripts = ('<script src="/vendor/d3.min.js" defer></script>'
                '<script src="/vendor/topojson-client.min.js" defer></script>'
+               f'<script src="{asset("listas.js")}" defer></script>'
                f'<script src="{asset("mapa.js")}" defer></script>')
     return layout("Falta de Luz: quanto tempo a sua cidade fica sem energia",
                   f"Mapa da falta de energia no Brasil: horas sem luz e quedas por cidade e por região, causas e tarifa, com dados oficiais da ANEEL até {atual}.",

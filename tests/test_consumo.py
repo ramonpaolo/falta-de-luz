@@ -7,7 +7,7 @@ import pytest
 
 from pipeline import bdgd, consumo, dados
 from pipeline import paginas_consumo as pc
-from pipeline.__main__ import gerar_site
+from pipeline.__main__ import gerar_site, poucos_meses
 from pipeline.consultas import montar
 from pipeline.formato import NOMES_UF, energia
 from pipeline.paginas import pagina_cidade
@@ -194,6 +194,18 @@ def test_paginas_de_consumo(cruzado, tmp_path):
     assert "https://exemplo.com/consumo/" in (saida / "sitemap.xml").read_text()
     sorocaba = next(m for m in json.loads((saida / "data" / "resumo.json").read_text())["municipios"] if m[0] == SOROCABA)
     assert sorocaba[6:8] == [200, 4000]
+    resumo = json.loads((saida / "data" / "resumo.json").read_text())
+    assert resumo["ufs"]["AC"]["2025"] == [5.0, 3.0, 6.0]
+    inicio = (saida / "index.html").read_text()
+    assert inicio.count("data-inverter") == 3 and "listas.js" in inicio
+
+
+def test_cidade_com_meses_faltando_sai_do_ranking():
+    def cidade(cod, meses):
+        return {"cod": cod, "anos": {2026: {"meses": meses}}}
+    d = {"anos": [2025, 2026], "municipios": {1: cidade(1, 10), 2: cidade(2, 8), 3: cidade(3, 2)}}
+    # Dois meses de atraso são normais no ano em andamento; oito, não.
+    assert poucos_meses(d) == {"2026": [3]}
 
 
 def test_comparacao_em_texto():

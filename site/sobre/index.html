@@ -13,7 +13,7 @@
 <meta property="og:locale" content="pt_BR">
 <meta name="theme-color" content="#111827">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/estilo.css?v=6cf26ff6">
+<link rel="stylesheet" href="/assets/estilo.css?v=6edb9a47">
 
 </head>
 <body>
@@ -24,6 +24,7 @@
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
       <a href="/consumo/">Consumo</a>
+      <a href="/geracao/">Geração</a>
       <a href="/sobre/">Sobre os dados</a>
       <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
@@ -68,15 +69,24 @@ cidade e cada região fica sem energia. Os dados foram atualizados em 27/12/2026
 <li><strong>Casas com painel solar</strong>: sistemas residenciais instalados na própria casa, da <a href="https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida" rel="noopener">base de geração distribuída da ANEEL</a>, divididos pelo número estimado de ligações residenciais. Parte dos cadastros está na cidade errada (Ladainha, em Minas Gerais, tem milhares de sistemas com CEP de Uberlândia). Corrigimos pelo CEP.</li>
 <li><strong>Por morador e por PIB</strong>: <a href="https://sidra.ibge.gov.br/tabela/6579" rel="noopener">população estimada de 2026</a> e <a href="https://sidra.ibge.gov.br/tabela/5938" rel="noopener">PIB de 2023</a>, do IBGE. São os anos mais recentes de cada base.</li>
 </ul>
+<h2 id="geracao">Geração de energia</h2>
+<ul>
+<li><strong>De onde vem a energia de uma cidade</strong>: quase todo o país está ligado em uma só rede, e a energia de todas as usinas se mistura nela. Por isso mostramos as usinas que ficam na cidade e como a região é abastecida, e não uma usina de origem. As distribuidoras compram energia por contrato, mas não achamos esses contratos em dados abertos.</li>
+<li><strong>Energia gerada</strong>: <a href="https://dados.ons.org.br/dataset/geracao-usina-2" rel="noopener">geração por usina do ONS</a>, hora a hora, nos 12 meses até novembro de 2026. Inclui a estimativa do ONS para pequenas usinas e painéis solares nos telhados. Parques de vento e de sol são medidos em conjunto, então a maioria não tem número próprio.</li>
+<li><strong>Usinas em cada cidade</strong>: <a href="https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel" rel="noopener">cadastro da ANEEL (SIGA)</a>, só as que estão em operação. Potência é o máximo que a usina consegue gerar, não o que ela gera todo dia. Uma hidrelétrica na divisa conta inteira em cada cidade.</li>
+<li><strong>Parte do que o país gera e usa</strong>: compara a parte do estado na geração (ONS) com a parte no consumo (<a href="https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica" rel="noopener">EPE</a>). Comparar os totais direto daria errado, porque uma parte da energia se perde no caminho.</li>
+<li><strong>Agora</strong>: a sua página busca os números direto no ONS. Se o serviço dele estiver fora do ar, essa parte some.</li>
+</ul>
 <h2>Código aberto</h2>
 <p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
-Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
+Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>, e os do ONS, sob a <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY</a>.</p>
 </div>
 </main>
 <footer class="rodape">
   <div class="conteudo">
     <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a>, da
-    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a>, do
+    <a href="https://dados.ons.org.br/" rel="noopener">ONS</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
     com esses órgãos ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
     <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>

@@ -30,6 +30,9 @@ HORAS_ANO = 8760
 # Média por casa fora desta faixa (kWh por mês) é erro de envio da distribuidora.
 FAIXA_CASA = (40, 600)
 
+# Mais da metade das casas com painel é sinal de cadastro na cidade errada que o CEP não resolveu.
+SOLAR_PCT_MAX = 50
+
 
 # ----------------------------------------------------------------------- EPE
 
@@ -160,13 +163,12 @@ def ler_sidra(caminho: Path) -> tuple[dict[int, float], int]:
 def ler_solar(con, parquet: Path, ibge_json: Path) -> dict[int, dict]:
     """Sistemas solares por cidade.
 
-    Parte dos cadastros está na cidade errada por causa de nomes parecidos (Santa Clara
-    d'Oeste, com 949 casas, tem centenas de sistemas com CEP de Santa Bárbara d'Oeste).
-    O sistema vai para outra cidade, de outra região do país, quando na mesma faixa de CEP
+    Parte dos cadastros está na cidade errada: Ladainha (MG), com 4.700 casas, tem mais
+    de 4 mil sistemas com CEP de Uberlândia, na outra ponta do estado. O sistema vai para outra cidade, de outra região do país, quando na mesma faixa de CEP
     (5 primeiros dígitos):
-    - a maioria dos sistemas é dessa outra cidade; ou
-    - o nome dela está contido no nome da cidade cadastrada, no mesmo estado
-      ("São José da Varginha" com CEP de "Varginha").
+    - a maioria dos sistemas é dessa outra região (vai para a cidade dela com mais sistemas); ou
+    - o nome da cidade cadastrada termina com o nome dela, no mesmo estado
+      ("São José da Varginha" com CEP de "Varginha") e aquela é a faixa principal dela.
     """
     con.execute("CREATE OR REPLACE TABLE regiao (mun INT, regiao INT, nome VARCHAR)")
     con.executemany("INSERT INTO regiao VALUES (?, ?, ?)", [
@@ -183,22 +185,27 @@ def ler_solar(con, parquet: Path, ibge_json: Path) -> dict[int, dict]:
           FROM read_parquet({_q(parquet)})
           WHERE trim(SigTipoGeracao) = 'UFV' AND CodMunicipioIbge IS NOT NULL
         ), n AS (SELECT cep, mun, count(*) AS n FROM g GROUP BY 1, 2
-        ), t AS (SELECT cep, arg_max(mun, n) AS dona, max(n) AS maior, sum(n) AS total FROM n GROUP BY 1
+        ), casa3 AS (  -- faixa de CEP principal de cada cidade (3 primeiros dígitos)
+          SELECT mun, arg_max(c3, n) AS c3 FROM (SELECT mun, left(cep, 3) AS c3, sum(n) AS n FROM n GROUP BY 1, 2) GROUP BY 1
         ), nome AS (
           SELECT a.cep, a.mun, arg_max(b.mun, b.n) AS dona
           FROM n a JOIN regiao ra ON ra.mun = a.mun
-          JOIN n b ON b.cep = a.cep AND b.mun // 100000 = a.mun // 100000
+          JOIN n b ON b.cep = a.cep AND b.n >= 0.25 * a.n AND b.mun // 100000 = a.mun // 100000
+          JOIN casa3 ON casa3.mun = b.mun AND casa3.c3 = left(a.cep, 3)
           JOIN regiao rb ON rb.mun = b.mun AND rb.regiao <> ra.regiao
-          WHERE ends_with(ra.nome, '-' || rb.nome) OR starts_with(ra.nome, rb.nome || '-')
+          WHERE ends_with(ra.nome, '-' || rb.nome)
           GROUP BY 1, 2
+        ), n2 AS (  -- depois da troca pelo nome
+          SELECT n.cep, n.mun, coalesce(nome.dona, n.mun) AS cidade, n.n
+          FROM n LEFT JOIN nome USING (cep, mun)
+        ), t AS (
+          SELECT cep, arg_max(dona, soma) AS dona, arg_max(regiao, soma) AS regiao, max(soma) AS maior, sum(soma) AS total
+          FROM (SELECT cep, regiao, arg_max(cidade, n) AS dona, sum(n) AS soma
+                FROM n2 JOIN regiao r ON r.mun = n2.cidade GROUP BY 1, 2) GROUP BY 1
         ), certo AS (
-          SELECT n.cep, n.mun,
-                 CASE WHEN nome.dona IS NOT NULL THEN nome.dona
-                      WHEN t.maior > 0.5 * t.total AND r1.regiao <> r2.regiao THEN t.dona
-                      ELSE n.mun END AS cidade
-          FROM n JOIN t USING (cep)
-          LEFT JOIN nome ON nome.cep = n.cep AND nome.mun = n.mun
-          LEFT JOIN regiao r1 ON r1.mun = n.mun LEFT JOIN regiao r2 ON r2.mun = t.dona)
+          SELECT n2.cep, n2.mun,
+                 CASE WHEN t.maior > 0.5 * t.total AND r.regiao <> t.regiao THEN t.dona ELSE n2.cidade END AS cidade
+          FROM n2 JOIN t USING (cep) JOIN regiao r ON r.mun = n2.cidade)
         SELECT coalesce(c.cidade, g.mun) AS mun, g.ano, count(*) AS n, count(*) FILTER (WHERE casa) AS casas,
                sum(kw) AS kw, count(*) FILTER (WHERE c.cidade <> g.mun) AS trocados
         FROM g LEFT JOIN certo c ON c.cep = g.cep AND c.mun = g.mun GROUP BY 1, 2""")
@@ -304,9 +311,11 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
             # PIB em mil reais: kWh por R$ 1.000.
             "pj_por_pib": pj / pib[cod] if pj and pib.get(cod) else None,
             "solar": s and {k: s[k] for k in ("sistemas", "casas", "kw")},
-            "solar_pct": min(100.0, 100 * s["casas"] / ligacoes) if s and ligacoes else None,
+            "solar_pct": 100 * s["casas"] / ligacoes if s and ligacoes else None,
             "nao_entregue": None,
         }
+        if (c["solar_pct"] or 0) > SOLAR_PCT_MAX:
+            c["solar_pct"] = None
         if pj and casas and ref and ref["meses"] == 12 and ref["dec_total"]:
             # Quem é ligado em alta tensão não depende da rede dos bairros, onde o DEC é medido.
             alta = sum(x["kwh_alta"] for x in classes.values())

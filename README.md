@@ -8,7 +8,10 @@ O site mostra, para os 5.570 municípios:
 - as regiões da cidade (conjuntos elétricos), cada uma com o limite da ANEEL e se ele foi ultrapassado;
 - as causas das quedas, os meses mais críticos e os maiores apagões recentes;
 - a tarifa residencial em vigor da distribuidora;
+- o consumo de energia: média por casa, empresas e setor público, energia solar e a energia perdida com as quedas;
 - um mapa do Brasil, rankings por estado e das capitais.
+
+A página [/consumo](https://falta-de-luz.clients.zenifra.com/consumo/) mostra o consumo do país desde 2004 e compara os estados.
 
 ## Fontes
 
@@ -18,6 +21,11 @@ O site mostra, para os 5.570 municípios:
 | Conjunto elétrico ↔ município | [ANEEL: IndQual Município](https://dadosabertos.aneel.gov.br/dataset/indqual-municipio) |
 | Cada interrupção (causa, duração, clientes) | [ANEEL: Interrupções de Energia Elétrica](https://dadosabertos.aneel.gov.br/dataset/interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao) |
 | Tarifas | [ANEEL: Tarifas das distribuidoras](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) |
+| Consumo mensal do Brasil e dos estados, por classe | [EPE: Consumo mensal de energia elétrica](https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica) |
+| Consumo médio por casa de cada distribuidora | [ANEEL: SAMP](https://dadosabertos.aneel.gov.br/dataset/samp) |
+| Consumo de empresas e setor público por cidade | [ANEEL: BDGD](https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd) |
+| Energia solar por cidade | [ANEEL: Geração distribuída](https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida) |
+| População, domicílios e PIB | IBGE/SIDRA: tabelas [6579](https://sidra.ibge.gov.br/tabela/6579), [4712](https://sidra.ibge.gov.br/tabela/4712) e [5938](https://sidra.ibge.gov.br/tabela/5938) |
 | Malha e nomes dos municípios | [IBGE: API de malhas e localidades](https://servicodados.ibge.gov.br/api/docs/) |
 
 Os dados da ANEEL estão sob a licença [ODbL](https://opendatacommons.org/licenses/odbl/). A metodologia completa está na página [/sobre](site/sobre/index.html) e em `pipeline/dados.py`.
@@ -26,6 +34,7 @@ Os dados da ANEEL estão sob a licença [ODbL](https://opendatacommons.org/licen
 
 ```
 pipeline/   Python + DuckDB: baixa as fontes, calcula e gera o site estático
+dados/      consumo por cidade já somado (BDGD), refeito só quando a ANEEL publica base nova
 site/       site pronto (HTML por cidade e por estado, mapa, JSON)
 tests/      testes do cálculo e das páginas
 ```
@@ -44,7 +53,7 @@ python -m pytest -q tests
 
 ### Atualização automática
 
-O workflow `Atualizar dados` roda todo dia 16, baixa as bases novas da ANEEL, gera o site e faz commit em `site/` quando algo muda. O deploy acontece a partir desse commit.
+O workflow `Atualizar dados` roda no dia 16 de cada mês (com novas tentativas nos dias 17 e 18, se a ANEEL recusar a conexão), baixa as bases novas da ANEEL, gera o site e faz commit em `site/` e `dados/` quando algo muda. O deploy acontece a partir desse commit.
 
 ### Ver localmente
 

@@ -4,21 +4,11 @@ from __future__ import annotations
 
 import json
 
+from . import paginas_consumo as pc
 from .fontes import PAGINAS
-from .formato import MESES, MESES_CURTOS, data_br, esc, horas, num, periodo_ano, reais, vezes
+from .formato import MESES, MESES_CURTOS, NOMES_UF, data_br, esc, horas, num, periodo_ano, reais, vezes
 
-NOMES_UF = {
-    "AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia",
-    "CE": "Ceará", "DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás",
-    "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul",
-    "MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná",
-    "PE": "Pernambuco", "PI": "Piauí", "RJ": "Rio de Janeiro",
-    "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia",
-    "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo", "SE": "Sergipe",
-    "TO": "Tocantins",
-}
-
-CONSUMO_EXEMPLO = 150  # kWh por mês, para estimar a conta
+CONSUMO_EXEMPLO = 150  # kWh por mês, quando a distribuidora não tem média própria
 
 # Versão de cada arquivo de assets/ (hash do conteúdo), para o CDN não servir cópia antiga.
 VERSOES: dict[str, str] = {}
@@ -63,6 +53,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
     <nav class="menu">
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
+      <a href="/consumo/">Consumo</a>
       <a href="/sobre/">Sobre os dados</a>
       <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
@@ -78,9 +69,9 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
 </main>
 <footer class="rodape">
   <div class="conteudo">
-    <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a> e malha
-    municipal do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
-    com a ANEEL ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
+    <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a>, da
+    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    com esses órgãos ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
     <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>
     <p class="hospedado">Hospedado no Brasil pela <a href="https://zenifra.com/?utm_source=faltadeluz&amp;utm_medium=rodape" rel="noopener"><strong>Zenifra</strong></a>.</p>
@@ -157,7 +148,10 @@ def bloco_tarifa(m: dict, media_br: float | None) -> str:
         return ""
     itens = []
     for d in dists:
-        conta = d["rs_kwh"] * CONSUMO_EXEMPLO
+        consumo = d.get("casa") or CONSUMO_EXEMPLO
+        conta = d["rs_kwh"] * consumo
+        quem = (f"Uma casa com o consumo médio da distribuidora ({num(consumo, 0)} kWh por mês)" if d.get("casa")
+                else f"Uma casa que gasta {CONSUMO_EXEMPLO} kWh por mês")
         var = ""
         if d["rs_kwh_anterior"]:
             pct = 100 * (d["rs_kwh"] / d["rs_kwh_anterior"] - 1)
@@ -171,7 +165,7 @@ def bloco_tarifa(m: dict, media_br: float | None) -> str:
         itens.append(f"""<div class="cartao tarifa">
 <p class="rotulo">{esc(d['agente'])}</p>
 <p class="grande">{reais(d['rs_kwh'], 3)}<small>/kWh</small></p>
-<p>Uma casa que gasta {CONSUMO_EXEMPLO} kWh por mês paga cerca de <strong>{reais(conta)}</strong> de energia,
+<p>{quem} paga cerca de <strong>{reais(conta)}</strong> de energia,
 antes de impostos (ICMS, PIS/Cofins), iluminação pública e bandeira tarifária.</p>
 <p class="nota">Tarifa residencial convencional (B1) em vigor desde {data_br(d['inicio'])}.</p>
 {var}{comp}</div>""")
@@ -232,7 +226,8 @@ def pagina_cidade(m: dict, d: dict, site_url: str) -> str:
         corpo = f"""<div class="conteudo"><nav class="trilha"><a href="/">Brasil</a> › <a href="/estado/{uf.lower()}/">{esc(NOMES_UF[uf])}</a></nav>
 <h1>Falta de energia em {esc(nome)} ({uf})</h1>
 <p>A ANEEL não publica indicadores de continuidade para esta cidade. Ela pode ser atendida por uma cooperativa
-de eletrificação, que fica fora da base.</p></div>"""
+de eletrificação, que fica fora da base.</p>
+{pc.bloco_cidade(m, d)}</div>"""
         return layout(titulo, f"Dados de falta de energia em {nome} ({uf}).", corpo,
                       f"/cidade/{m['slug']}/", site_url)
 
@@ -288,7 +283,7 @@ de eletrificação, que fica fora da base.</p></div>"""
         analise = f'<section class="secao"><h2>Quando e por quê</h2><div class="grade">{causas}{meses_bloco}</div></section>'
 
     descricao = (f"{nome} ({uf}) ficou em média {horas(r['dec']) if r else '–'} sem energia por cliente em {ref}. "
-                 f"Veja as regiões da cidade com mais quedas, as causas e a tarifa de energia.")
+                 f"Veja as regiões com mais quedas, as causas, a tarifa e o consumo de energia da cidade.")
     dados_ld = {
         "@context": "https://schema.org", "@type": "Dataset",
         "name": f"Falta de energia em {nome} ({uf})",
@@ -316,8 +311,9 @@ daquela região recebem um desconto (compensação) na conta.</p>
 </section>
 {analise}
 {bloco_ocorrencias(m)}
+{pc.bloco_cidade(m, d)}
 {bloco_tarifa(m, media_tarifa)}
-<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções e tarifas homologadas.
+<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções, tarifas homologadas, mercado das distribuidoras, BDGD e geração distribuída; IBGE.
 <a href="/sobre/">Como calculamos</a>.</p>
 </div>"""
     extra = '<script type="application/ld+json">' + json.dumps(dados_ld, ensure_ascii=False) + "</script>"
@@ -349,10 +345,12 @@ em {vezes(ufd.get('fec'))} quedas. Média do Brasil: {horas(d['brasil'].get(ref,
 <section class="secao"><h2>Cidades com mais tempo sem luz em {ref}</h2>
 <div class="tabela-rolagem"><table class="tabela ranking">
 <thead><tr><th class="n">#</th><th>Cidade</th><th class="n">Horas sem luz</th><th></th><th class="n">Quedas</th></tr></thead>
-<tbody>{linhas}</tbody></table></div>{sem_html}</section></div>"""
+<tbody>{linhas}</tbody></table></div>{sem_html}</section>
+{pc.bloco_estado(uf, d)}</div>"""
     return layout(f"Falta de energia em {nome}: ranking das cidades",
                   f"Quanto tempo cada cidade de {nome} fica sem energia por ano, segundo a ANEEL.",
-                  corpo, f"/estado/{uf.lower()}/", site_url)
+                  corpo, f"/estado/{uf.lower()}/", site_url,
+                  scripts=f'<script src="{asset("graficos.js")}" defer></script>')
 
 
 def pagina_inicio(d: dict, site_url: str) -> str:
@@ -391,6 +389,9 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 <option value="dec_total">Horas sem luz (com temporais)</option>
 <option value="fec">Quedas por ano</option>
 <option value="tarifa">Tarifa residencial (R$/kWh)</option>
+<option value="casa">Consumo por casa (média da distribuidora)</option>
+<option value="empresas">Consumo de empresas por morador</option>
+<option value="solar">Casas com painel solar</option>
 </select></label>
 <label>Ano <select id="ano"></select></label>
 </div>
@@ -407,6 +408,7 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 <div class="tabela-rolagem"><table class="tabela ranking">
 <thead><tr><th>Estado</th><th class="n">Horas sem luz</th><th></th><th class="n">Quedas</th></tr></thead>
 <tbody>{linhas_uf}</tbody></table></div></section>
+{pc.bloco_inicio(d)}
 <section class="secao"><h2>Como ler os números</h2>
 <div class="grade">
 <div class="cartao"><h3>Horas sem luz (DEC)</h3><p>Quanto tempo, em média, cada cliente ficou sem energia no ano. Só entram as quedas de 3 minutos ou mais.</p></div>
@@ -446,6 +448,7 @@ cidade e cada região fica sem energia. Os dados foram atualizados em {data_br(g
 <li>A base da ANEEL repete cada linha dos indicadores. Removemos as repetições antes de somar. Com isso, a média da CPFL Piratininga em 2025 dá 3,86 horas, o mesmo número divulgado pela distribuidora.</li>
 <li>Cidades atendidas por cooperativas de eletrificação não aparecem nas bases da ANEEL.</li>
 </ul>
+{pc.sobre_consumo(d)}
 <h2>Código aberto</h2>
 <p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
 Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
@@ -453,6 +456,13 @@ Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/lice
     return layout("Sobre os dados | Falta de Luz",
                   "De onde vêm e como são calculados os números de falta de energia do site.",
                   corpo, "/sobre/", site_url)
+
+
+def pagina_consumo(d: dict, site_url: str) -> str:
+    return layout("Consumo de energia no Brasil: por estado, por cidade e por casa",
+                  "Quanta energia o Brasil consome, quem consome mais, quanto gasta uma casa em cada estado e a relação com a conta de luz, as quedas e a energia solar.",
+                  pc.corpo_consumo(d), "/consumo/", site_url,
+                  scripts=f'<script src="{asset("graficos.js")}" defer></script>')
 
 
 def pagina_404(site_url: str) -> str:

@@ -2,9 +2,16 @@ name: Atualizar dados
 
 on:
   schedule:
-    # Todo dia 16, às 06:00 (horário de Brasília). A ANEEL atualiza as bases no meio do mês.
-    - cron: "0 9 16 * *"
+    # Dia 16, às 06:00 (horário de Brasília): a ANEEL atualiza as bases no meio do mês.
+    # O site da ANEEL recusa algumas máquinas do GitHub, então há novas tentativas nos
+    # dias 17 e 18, que não fazem nada se a atualização do mês já saiu.
+    - cron: "0 9 16-18 * *"
   workflow_dispatch:
+    inputs:
+      so_bdgd:
+        description: Só refazer a soma do consumo por cidade (BDGD), sem gerar o site
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -19,25 +26,42 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Ver se a atualização do mês já saiu
+        id: mes
+        if: github.event_name == 'schedule'
+        run: |
+          ultima=$(python3 -c "import json; print(json.load(open('site/data/resumo.json'))['gerado'])")
+          echo "última: $ultima"
+          if [ "$ultima" \> "$(date -u +%Y-%m)-15" ]; then echo "feita=sim" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
-      - run: python -m pytest -q tests
+      - if: steps.mes.outputs.feita != 'sim'
+        run: pip install -r requirements.txt
+      - if: steps.mes.outputs.feita != 'sim'
+        run: python -m pytest -q tests
+      - name: Consumo por cidade (BDGD, só quando a ANEEL publica base nova)
+        if: steps.mes.outputs.feita != 'sim'
+        env:
+          DUCKDB_MEMORIA: 5GB
+        run: python -m pipeline.bdgd --cache cache --saida dados
       - name: Baixar fontes e gerar o site
+        if: ${{ !inputs.so_bdgd && steps.mes.outputs.feita != 'sim' }}
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           DUCKDB_MEMORIA: 5GB
         run: python -m pipeline --baixar --cache cache --saida site
       - name: Publicar se mudou
+        if: steps.mes.outputs.feita != 'sim'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site
+          git add site dados
           if git diff --cached --quiet; then
             echo "Nada mudou."
           else
             git commit -m "dados: atualização de $(date -u +%Y-%m-%d)"
+            git pull -q --rebase
             git push
           fi

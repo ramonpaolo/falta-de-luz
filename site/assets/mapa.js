@@ -19,8 +19,15 @@
     dec: { idx: 0, fmt: fmtHoras, nome: "sem luz (conta oficial)" },
     dec_total: { idx: 2, fmt: fmtHoras, nome: "sem luz (com temporais)" },
     fec: { idx: 1, fmt: (v) => `${fmtNum(v)} quedas`, nome: "quedas por cliente" },
-    tarifa: { idx: null, fmt: (v) => `R$ ${fmtNum(v, 3)}/kWh`, nome: "tarifa residencial" },
+    tarifa: { idx: null, col: 4, fmt: (v) => `R$ ${fmtNum(v, 3)}/kWh`, nome: "tarifa residencial" },
+    casa: { idx: null, col: 6, fmt: (v) => `${fmtNum(v, 0)} kWh por mês`, nome: "consumo por casa (média da distribuidora)" },
+    empresas: { idx: null, col: 7, fmt: (v) => `${fmtNum(v, 0)} kWh por ano`, nome: "consumo de empresas por morador" },
+    solar: { idx: null, col: 8, fmt: (v) => `${fmtNum(v)}%`, nome: "casas com painel solar" },
   };
+
+  // Link direto para um tema do mapa: /?mapa=solar#mapa
+  const pedida = new URLSearchParams(location.search).get("mapa");
+  if (Object.hasOwn(METRICAS, pedida)) selMetrica.value = pedida;
 
   Promise.all([window.__carregarResumo(), fetch("/data/municipios.topo.json").then((r) => r.json())]).then(
     ([resumo, topo]) => {
@@ -65,7 +72,7 @@
         const m = porCod.get(codigo(f));
         if (!m) return null;
         const met = METRICAS[selMetrica.value];
-        if (met.idx === null) return m[4];
+        if (met.idx === null) return m[met.col];
         const v = m[5][selAno.value];
         return v ? v[met.idx] : null;
       };
@@ -82,7 +89,7 @@
         legenda.innerHTML =
           `<div>${met.nome}</div><div class="faixas">${CORES.map((c) => `<span style="background:${c}"></span>`).join("")}</div>` +
           `<div class="valores"><span>${met.fmt(cortes[0])}</span><span>${met.fmt(cortes[cortes.length - 1])}</span></div>`;
-        selAno.disabled = selMetrica.value === "tarifa";
+        selAno.disabled = met.idx === null;
       }
 
       formas

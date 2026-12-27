@@ -16,7 +16,7 @@ import os
 import zipfile
 from pathlib import Path
 
-from .dados import _q, codificacao, conectar
+from .dados import _q, conectar
 
 DATASET = "base-de-dados-geografica-da-distribuidora-bdgd"
 ARQUIVOS = {"AT": "UCAT_PJ.csv", "MT": "UCMT_PJ.csv", "BT": "UCBT_PJ.zip"}
@@ -43,6 +43,16 @@ CLASSE_SQL = """CASE
     ELSE 'outros' END"""
 
 
+SO_ASCII = bytes(b if b < 0x80 else ord("?") for b in range(256))
+
+
+def so_ascii(origem, destino: Path) -> None:
+    """Os arquivos misturam codificações de texto. As colunas usadas aqui não têm acento."""
+    with open(destino, "wb") as f:
+        while bloco := origem.read(1 << 22):
+            f.write(bloco.translate(SO_ASCII))
+
+
 def ler_tensao(con, tensao: str, csv: Path) -> None:
     """Soma o consumo de um dos arquivos por cidade e classe, na tabela uc."""
     con.execute("""CREATE TABLE IF NOT EXISTS uc (tensao VARCHAR, mun INT, classe VARCHAR,
@@ -54,7 +64,7 @@ def ler_tensao(con, tensao: str, csv: Path) -> None:
         WITH l AS (
           SELECT TRY_CAST(MUN AS INT) AS mun, coalesce(CLAS_SUB, '') AS c, {soma} AS kwh
           FROM read_csv({_q(csv)}, delim=';', header=true, all_varchar=true, quote='',
-                        strict_mode=false, ignore_errors=true, encoding='{codificacao(csv)}')
+                        strict_mode=false, ignore_errors=true)
         ), k AS (SELECT mun, {CLASSE_SQL} AS classe, kwh FROM l WHERE mun IS NOT NULL AND kwh > 0)
         SELECT '{tensao}', mun, classe,
                count(*) FILTER (WHERE NOT ({absurdo})),
@@ -102,11 +112,14 @@ def atualizar(cache: Path, saida: Path, memoria: str = "5GB") -> bool:
         arq = cache / nome
         if not arq.exists():
             baixar(recursos[nome]["url"], arq)
-        csv = arq
+        csv = cache / f"bdgd-{tensao}.csv"
         if arq.suffix == ".zip":
-            with zipfile.ZipFile(arq) as z:
-                csv = Path(z.extract(z.namelist()[0], cache / "bdgd"))
-            arq.unlink()
+            with zipfile.ZipFile(arq) as z, z.open(z.namelist()[0]) as origem:
+                so_ascii(origem, csv)
+        else:
+            with open(arq, "rb") as origem:
+                so_ascii(origem, csv)
+        arq.unlink()
         ler_tensao(con, tensao, csv)
         csv.unlink()
     d, m, a = posicao.groups()

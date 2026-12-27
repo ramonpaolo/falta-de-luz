@@ -10,7 +10,7 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from . import dados, paginas
+from . import consumo, dados, paginas
 from .consultas import montar
 from .fontes import anos_interrupcoes, baixar_tudo
 
@@ -25,7 +25,10 @@ def resumo_json(d: dict, gerado: str) -> dict:
     for m in d["municipios"].values():
         tarifa = m["distribuidoras"][0]["rs_kwh"] if m["distribuidoras"] else None
         anos = {str(a): [v["dec"], v["fec"], v["dec_total"]] for a, v in m["anos"].items()}
-        mun.append([m["cod"], m["nome"], m["uf"], m["slug"], tarifa, anos])
+        c = m.get("consumo") or {}
+        arred = lambda campo, casas: None if c.get(campo) is None else round(c[campo], casas)
+        mun.append([m["cod"], m["nome"], m["uf"], m["slug"], tarifa, anos,
+                    arred("casa", 0), arred("pj_por_pessoa", 0), arred("solar_pct", 1)])
     return {
         "gerado": gerado, "ref": d["ref"], "atual": d["atual"],
         "mesesAtual": d["brasil"][d["atual"]]["meses"], "anos": d["anos"],
@@ -38,7 +41,7 @@ def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) ->
     import hashlib
     for arq in (saida / "assets").glob("*"):
         paginas.VERSOES[arq.name] = hashlib.md5(arq.read_bytes()).hexdigest()[:8]
-    for pasta in ("cidade", "estado", "sobre", "data"):
+    for pasta in ("cidade", "estado", "consumo", "sobre", "data"):
         shutil.rmtree(saida / pasta, ignore_errors=True)
     (saida / "data").mkdir(parents=True, exist_ok=True)
 
@@ -60,10 +63,12 @@ def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) ->
         escrever(saida / "estado" / uf.lower() / "index.html", paginas.pagina_estado(uf, cidades, d, site_url))
     escrever(saida / "index.html", paginas.pagina_inicio(d, site_url))
     escrever(saida / "sobre" / "index.html", paginas.pagina_sobre(d, site_url, gerado))
+    if d.get("consumo"):
+        escrever(saida / "consumo" / "index.html", paginas.pagina_consumo(d, site_url))
     escrever(saida / "404.html", paginas.pagina_404(site_url))
 
     base = site_url.rstrip("/")
-    urls = ["/", "/sobre/"] + [f"/estado/{uf.lower()}/" for uf in sorted(por_uf)] + \
+    urls = ["/"] + (["/consumo/"] if d.get("consumo") else []) + ["/sobre/"] + [f"/estado/{uf.lower()}/" for uf in sorted(por_uf)] + \
            [f"/cidade/{m['slug']}/" for m in d["municipios"].values()]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -78,6 +83,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default="cache")
     ap.add_argument("--saida", default="site")
+    ap.add_argument("--dados", default="dados", help="consumo por cidade já somado (python -m pipeline.bdgd)")
     ap.add_argument("--baixar", action="store_true", help="baixa as fontes que faltam no cache")
     ap.add_argument("--hoje", default=dt.date.today().isoformat())
     args = ap.parse_args()
@@ -101,6 +107,8 @@ def main() -> None:
     ref, atual, meses = dados.ano_referencia(con)
     print(f"ano de referência {ref}, corrente {atual} ({meses} meses)")
     d = montar(con, ref, atual)
+    print("consumo…")
+    consumo.montar_consumo(con, d, cache, Path(args.dados), ano_atual)
     n = gerar_site(d, saida, cache, site_url, args.hoje)
     print(f"{n} páginas de cidade geradas em {saida}")
 

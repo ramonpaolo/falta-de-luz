@@ -52,6 +52,21 @@ def vezes(valor: float | None) -> str:
     return num(valor, 1).removesuffix(",0")
 
 
+def energia(kwh: float | None) -> str:
+    """1.234.567 kWh -> '1,2 GWh'."""
+    if kwh is None:
+        return "–"
+    for corte, unidade in ((1e9, "TWh"), (1e6, "GWh"), (1e3, "MWh")):
+        if kwh >= corte:
+            v = kwh / corte
+            return f"{num(v, 0 if v >= 100 else 1)} {unidade}"
+    return f"{num(kwh, 0)} kWh"
+
+
+def mes_ano(ano: int, mes: int) -> str:
+    return f"{MESES[mes - 1]} de {ano}"
+
+
 def reais(valor: float | None, casas: int = 2) -> str:
     if valor is None:
         return "–"

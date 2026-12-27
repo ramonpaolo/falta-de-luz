@@ -102,8 +102,10 @@ def resumo_uf(e: dict, fim: tuple[int, int], pop: float | None) -> dict:
 
 # ------------------------------------------------------------- distribuidoras
 
-def ler_samp(con, parquets: list[Path]) -> tuple[dict[str, dict], tuple[int, int] | None]:
+def ler_samp(con, parquets: list[Path]) -> tuple[dict[str, float], tuple[int, int] | None]:
     """Média por casa (kWh por mês) de cada distribuidora nos últimos 12 meses completos.
+
+    A chave "BR" traz a média do país, calculada do mesmo jeito.
 
     Só entram casas sem geração própria: quem tem painel solar aparece na base com o
     consumo já descontado, e isso puxaria a média para baixo.
@@ -129,14 +131,19 @@ def ler_samp(con, parquets: list[Path]) -> tuple[dict[str, dict], tuple[int, int
     """).fetchone()
     if not fim:
         return {}, None
-    out: dict[str, dict] = {}
+    out: dict[str, float] = {}
+    tot_kwh = tot_casas = 0.0
     for cnpj, kwh, casas, n in con.execute("""
         SELECT cnpj, sum(kwh), sum(casas), count(*) FROM casa_mes
         WHERE kwh > 0 AND casas > 0 AND ano * 12 + mes BETWEEN ? - 11 AND ?
         GROUP BY 1""", [fim[0] * 12 + fim[1]] * 2).fetchall():
         media = kwh / casas
         if n >= 10 and FAIXA_CASA[0] <= media <= FAIXA_CASA[1]:
-            out[cnpj] = {"casa": media}
+            out[cnpj] = media
+            tot_kwh += kwh
+            tot_casas += casas
+    if tot_casas:
+        out["BR"] = tot_kwh / tot_casas
     return out, (fim[0], fim[1])
 
 
@@ -156,7 +163,9 @@ def ler_solar(con, parquet: Path) -> dict[int, dict]:
         WITH g AS (
           SELECT CodMunicipioIbge::INT AS mun, year(DthAtualizaCadastralEmpreend) AS ano,
                  count(*) AS n, sum(MdaPotenciaInstaladaKW) AS kw,
-                 count(*) FILTER (WHERE trim(CodClasseConsumo) IN ('RE', 'REBR')) AS casas
+                 -- Só painel na própria casa: há fazendas solares registradas em nome de residências.
+                 count(*) FILTER (WHERE trim(CodClasseConsumo) IN ('RE', 'REBR')
+                                  AND DscModalidadeHabilitado = 'Geracao na propria UC') AS casas
           FROM read_parquet({_q(parquet)})
           WHERE trim(SigTipoGeracao) = 'UFV' AND CodMunicipioIbge IS NOT NULL
           GROUP BY 1, 2)
@@ -177,9 +186,9 @@ def ler_bdgd(pasta: Path) -> tuple[dict[int, dict], dict]:
 
 # ----------------------------------------------------------------- cruzamento
 
-def media_casa(m: dict, samp: dict[str, dict], uf: dict) -> tuple[float | None, str]:
+def media_casa(m: dict, samp: dict[str, float], uf: dict) -> tuple[float | None, str]:
     """Média por casa na cidade: a das distribuidoras que a atendem, com peso pelos clientes."""
-    com = [(samp[x["cnpj"]]["casa"], max(x["clientes"], 1)) for x in m["distribuidoras"] if x["cnpj"] in samp]
+    com = [(samp[x["cnpj"]], max(x["clientes"], 1)) for x in m["distribuidoras"] if x["cnpj"] in samp]
     if com:
         return sum(k * n for k, n in com) / sum(n for _, n in com), "distribuidora"
     return uf.get("casa"), "estado"
@@ -240,6 +249,8 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
         estados[uf] = e
 
     for m in d["municipios"].values():
+        for x in m["distribuidoras"]:
+            x["casa"] = samp.get(x["cnpj"])
         cod, uf = m["cod"], estados[m["uf"]]
         casa, origem = media_casa(m, samp, uf)
         classes = bdgd.get(cod, {})
@@ -249,7 +260,8 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
         ligacoes = (dom.get(cod) or 0) * uf["ligacoes_por_domicilio"]
         ref = m["anos"].get(ano_pj)
         c = {
-            "casa": casa, "casa_origem": origem, "pop": pop.get(cod), "domicilios": dom.get(cod), "pib": pib.get(cod),
+            "casa": casa, "casa_origem": origem,
+            "casa_brasil": samp.get("BR") if origem == "distribuidora" else estados["BR"]["casa"], "pop": pop.get(cod), "domicilios": dom.get(cod), "pib": pib.get(cod),
             "pj": pj or None, "casas_kwh": casas,
             "classes": sorted(((k, v["ligacoes"], v["kwh"]) for k, v in classes.items()), key=lambda x: -x[2]),
             "pj_por_pessoa": pj / pop[cod] if pj and pop.get(cod) else None,
@@ -273,4 +285,4 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
 
     d["consumo"] = {"estados": estados, "fim": fim, "samp_fim": samp_fim, "ano_pj": ano_pj,
                     "ano_pop": ano_pop, "ano_dom": ano_dom, "ano_pib": ano_pib,
-                    "bdgd": meta["tensoes"], "distribuidoras": len(samp)}
+                    "bdgd": meta["tensoes"], "distribuidoras": len(samp) - ("BR" in samp)}

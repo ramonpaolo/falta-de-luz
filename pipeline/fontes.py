@@ -61,8 +61,8 @@ PAGINAS = {
 AGENTE = "falta-de-luz/1.0 (+https://github.com/ramonpaolo/falta-de-luz)"
 
 
-def _abrir(url: str, timeout: int = 120):
-    req = urllib.request.Request(url, headers={"User-Agent": AGENTE})
+def _abrir(url: str, timeout: int = 120, extra: dict | None = None):
+    req = urllib.request.Request(url, headers={"User-Agent": AGENTE} | (extra or {}))
     return urllib.request.urlopen(req, timeout=timeout)
 
 
@@ -102,16 +102,50 @@ def url_epe() -> str:
     raise RuntimeError("EPE: não achei a planilha de consumo mensal na página")
 
 
-def baixar(url: str, destino: Path) -> None:
-    tmp = destino.with_suffix(destino.suffix + ".tmp")
+def _continuacao(r, inicio: int) -> bool:
+    """Se a resposta traz só o que faltava, a partir do byte pedido."""
+    return r.status == 206 and (r.headers.get("Content-Range") or "").startswith(f"bytes {inicio}-")
 
-    def acao():
-        with _abrir(url, timeout=600) as r, open(tmp, "wb") as f:
-            shutil.copyfileobj(r, f, length=1 << 20)
-            esperado = r.headers.get("Content-Length")
-            if esperado and f.tell() != int(esperado):
-                raise OSError(f"veio {f.tell()} de {esperado} bytes")
-    tentar(acao)
+
+def baixar(url: str, destino: Path, sem_avanco: int = 5, espera: float = 10) -> None:
+    """Baixa para o disco. Se a conexão cair no meio, continua de onde parou.
+
+    Só desiste depois de várias tentativas seguidas sem receber nada: os maiores
+    arquivos têm alguns GB e o servidor da ANEEL corta conexões longas.
+    """
+    tmp = destino.with_suffix(destino.suffix + ".tmp")
+    tmp.unlink(missing_ok=True)
+    versao, falhas, maior = None, 0, 0
+    while True:
+        inicio = tmp.stat().st_size if versao and tmp.exists() else 0
+        try:
+            # If-Range: se o arquivo mudou no servidor, ele manda tudo de novo em vez da continuação.
+            extra = {"Range": f"bytes={inicio}-", "If-Range": versao} if inicio else {}
+            with _abrir(url, timeout=120, extra=extra) as r:
+                continua = _continuacao(r, inicio) if inicio else False
+                if not continua:
+                    inicio = 0
+                etag = r.headers.get("ETag")
+                versao = etag if etag and not etag.startswith("W/") else r.headers.get("Last-Modified")
+                falta = r.headers.get("Content-Length")
+                with open(tmp, "ab" if continua else "wb") as f:
+                    shutil.copyfileobj(r, f, length=1 << 20)
+            veio = tmp.stat().st_size - inicio
+            if falta and veio != int(falta):
+                raise OSError(f"veio {veio} de {falta} bytes")
+            break
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code not in (416, 429):
+                raise
+            if isinstance(e, urllib.error.HTTPError) and e.code == 416:
+                versao = None  # recomeça do zero
+            tamanho = tmp.stat().st_size if tmp.exists() else 0
+            falhas = 1 if tamanho > maior else falhas + 1  # só conta como avanço passar do ponto mais longe
+            maior = max(maior, tamanho)
+            if falhas >= sem_avanco:
+                raise
+            print(f"  caiu com {tamanho / 1e6:.0f} MB ({e}); nova tentativa em {espera * falhas:.0f} s", flush=True)
+            time.sleep(espera * falhas)
     os.replace(tmp, destino)
 
 

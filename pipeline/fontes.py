@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import http.client
 import json
 import os
@@ -18,6 +19,7 @@ IBGE_MALHA = (
     "https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR"
     "?formato=application/json&qualidade=minima&intrarregiao=municipio"
 )
+IBGE_UFS = IBGE_MALHA.replace("intrarregiao=municipio", "intrarregiao=UF")
 IBGE_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
 
 # (arquivo no cache, conjunto de dados da ANEEL, nome do recurso)
@@ -40,6 +42,8 @@ IBGE_SIDRA = [
 EPE_PAGINA = "https://www.epe.gov.br/pt/publicacoes-dados-abertos/publicacoes/consumo-de-energia-eletrica"
 GERACAO = "relacao-de-empreendimentos-de-geracao-distribuida"
 SAMP = "samp"
+SIGA = "siga-sistema-de-informacoes-de-geracao-da-aneel"
+ONS = "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset"
 INTERRUPCOES = "interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao"
 
 # Páginas públicas de cada fonte, citadas no site.
@@ -52,6 +56,11 @@ PAGINAS = {
     "samp": "https://dadosabertos.aneel.gov.br/dataset/samp",
     "bdgd": "https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd",
     "geracao": "https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida",
+    "siga": "https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel",
+    "ons_usina": "https://dados.ons.org.br/dataset/geracao-usina-2",
+    "ons_balanco": "https://dados.ons.org.br/dataset/balanco-energia-subsistema",
+    "ons_trocas": "https://dados.ons.org.br/dataset/intercambio-nacional",
+    "ons_agora": "https://www.ons.org.br/paginas/energia-agora/carga-e-geracao",
     "populacao": "https://sidra.ibge.gov.br/tabela/6579",
     "domicilios": "https://sidra.ibge.gov.br/tabela/4712",
     "pib": "https://sidra.ibge.gov.br/tabela/5938",
@@ -154,8 +163,27 @@ def anos_interrupcoes(ano_atual: int) -> list[int]:
     return [ano_atual - 1, ano_atual]
 
 
-def baixar_tudo(cache: Path, ano_atual: int, forcar: bool = False) -> None:
+def fontes_ons(hoje: dt.date) -> list[tuple[str, str]]:
+    """Geração por usina, balanço e troca entre as regiões, para somar 12 meses.
+
+    São 13 meses: no começo do mês, os últimos dias do anterior podem ainda não ter saído.
+    """
+    ultimo = hoje.replace(day=1) - dt.timedelta(days=1)
+    meses = []
+    a, m = ultimo.year, ultimo.month
+    for _ in range(13):
+        meses.append((a, m))
+        a, m = (a, m - 1) if m > 1 else (a - 1, 12)
+    out = [(f"usinas-{a}-{m:02d}.parquet", f"{ONS}/geracao_usina_2_ho/GERACAO_USINA-2_{a}_{m:02d}.parquet") for a, m in meses]
+    for a in sorted({a for a, _ in meses}):
+        out.append((f"balanco-{a}.parquet", f"{ONS}/balanco_energia_subsistema_ho/BALANCO_ENERGIA_SUBSISTEMA_{a}.parquet"))
+        out.append((f"intercambio-{a}.parquet", f"{ONS}/intercambio_nacional_ho/INTERCAMBIO_NACIONAL_{a}.parquet"))
+    return out
+
+
+def baixar_tudo(cache: Path, hoje: dt.date, forcar: bool = False) -> None:
     cache.mkdir(parents=True, exist_ok=True)
+    ano_atual = hoje.year
     pendentes: list[tuple[str, str]] = []
     por_dataset: dict[str, dict[str, str]] = {}
 
@@ -181,6 +209,9 @@ def baixar_tudo(cache: Path, ano_atual: int, forcar: bool = False) -> None:
         pendentes.append((arquivo, SIDRA.format(tabela=tabela, variavel=variavel)))
     pendentes.append(("ibge-malha.json", IBGE_MALHA))
     pendentes.append(("ibge-municipios.json", IBGE_MUNICIPIOS))
+    pendentes.append(("ibge-ufs.json", IBGE_UFS))
+    pendentes.append(("siga.csv", recursos(SIGA)["siga-empreendimentos-geracao.csv"]))
+    pendentes += fontes_ons(hoje)
 
     for arquivo, url in pendentes:
         destino = cache / arquivo

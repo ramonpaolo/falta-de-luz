@@ -9,9 +9,10 @@ O site mostra, para os 5.570 municípios:
 - as causas das quedas, os meses mais críticos e os maiores apagões recentes;
 - a tarifa residencial em vigor da distribuidora;
 - o consumo de energia: média por casa, empresas e setor público, energia solar e a energia perdida com as quedas;
+- as usinas que ficam na cidade e como a região dela é abastecida;
 - um mapa do Brasil, rankings por estado e das capitais.
 
-A página [/consumo](https://falta-de-luz.clients.zenifra.com/consumo/) mostra o consumo do país desde 2004 e compara os estados.
+A página [/consumo](https://falta-de-luz.clients.zenifra.com/consumo/) mostra o consumo do país desde 2004 e compara os estados. A página [/geracao](https://falta-de-luz.clients.zenifra.com/geracao/) mostra de onde vem a energia: ao vivo (o navegador consulta o ONS), nos últimos 12 meses, por região e por estado, com o mapa das usinas.
 
 ## Fontes
 
@@ -26,9 +27,11 @@ A página [/consumo](https://falta-de-luz.clients.zenifra.com/consumo/) mostra o
 | Consumo de empresas e setor público por cidade | [ANEEL: BDGD](https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd) |
 | Energia solar por cidade | [ANEEL: Geração distribuída](https://dadosabertos.aneel.gov.br/dataset/relacao-de-empreendimentos-de-geracao-distribuida) |
 | População, domicílios e PIB | IBGE/SIDRA: tabelas [6579](https://sidra.ibge.gov.br/tabela/6579), [4712](https://sidra.ibge.gov.br/tabela/4712) e [5938](https://sidra.ibge.gov.br/tabela/5938) |
+| Usinas em operação e a cidade de cada uma | [ANEEL: SIGA](https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel) |
+| Energia gerada por usina, balanço e troca entre as regiões | [ONS: Dados Abertos](https://dados.ons.org.br/) |
 | Malha e nomes dos municípios | [IBGE: API de malhas e localidades](https://servicodados.ibge.gov.br/api/docs/) |
 
-Os dados da ANEEL estão sob a licença [ODbL](https://opendatacommons.org/licenses/odbl/). A metodologia completa está na página [/sobre](site/sobre/index.html) e em `pipeline/dados.py`.
+Os dados da ANEEL estão sob a licença [ODbL](https://opendatacommons.org/licenses/odbl/), e os do ONS, sob a [CC BY](https://creativecommons.org/licenses/by/4.0/). A metodologia completa está na página [/sobre](site/sobre/index.html) e em `pipeline/dados.py`.
 
 ## Como funciona
 

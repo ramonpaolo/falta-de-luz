@@ -10,7 +10,7 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from . import consumo, dados, paginas
+from . import consumo, dados, geracao, paginas
 from .consultas import montar
 from .fontes import anos_interrupcoes, baixar_tudo
 from .formato import NOMES_UF
@@ -56,7 +56,7 @@ def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) ->
     import hashlib
     for arq in (saida / "assets").glob("*"):
         paginas.VERSOES[arq.name] = hashlib.md5(arq.read_bytes()).hexdigest()[:8]
-    for pasta in ("cidade", "estado", "consumo", "sobre", "data"):
+    for pasta in ("cidade", "estado", "consumo", "geracao", "sobre", "data"):
         shutil.rmtree(saida / pasta, ignore_errors=True)
     (saida / "data").mkdir(parents=True, exist_ok=True)
 
@@ -67,6 +67,11 @@ def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) ->
     escrever(saida / "data" / "resumo.json",
              json.dumps(resumo_json(d, gerado), ensure_ascii=False, separators=(",", ":")))
     shutil.copyfile(cache / "ibge-malha.json", saida / "data" / "municipios.topo.json")
+
+    if d.get("geracao"):
+        escrever(saida / "data" / "usinas.json", json.dumps(d["geracao"]["mapa"], ensure_ascii=False, separators=(",", ":")))
+        shutil.copyfile(cache / "ibge-ufs.json", saida / "data" / "ufs.topo.json")
+        escrever(saida / "geracao" / "index.html", paginas.pagina_geracao(d, site_url))
 
     n = 0
     por_uf = defaultdict(list)
@@ -83,7 +88,7 @@ def gerar_site(d: dict, saida: Path, cache: Path, site_url: str, gerado: str) ->
     escrever(saida / "404.html", paginas.pagina_404(site_url))
 
     base = site_url.rstrip("/")
-    urls = ["/"] + (["/consumo/"] if d.get("consumo") else []) + ["/sobre/"] + [f"/estado/{uf.lower()}/" for uf in sorted(por_uf)] + \
+    urls = ["/"] + [f"/{p}/" for p in ("consumo", "geracao") if d.get(p)] + ["/sobre/"] + [f"/estado/{uf.lower()}/" for uf in sorted(por_uf)] + \
            [f"/cidade/{m['slug']}/" for m in d["municipios"].values()]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -106,7 +111,7 @@ def main() -> None:
     cache, saida = Path(args.cache), Path(args.saida)
     ano_atual = int(args.hoje[:4])
     if args.baixar:
-        baixar_tudo(cache, ano_atual)
+        baixar_tudo(cache, dt.date.fromisoformat(args.hoje))
 
     site_url = os.environ.get("SITE_URL") or "https://falta-de-luz.clients.zenifra.com"
     con = dados.conectar(os.environ.get("DUCKDB_MEMORIA", "5GB"))
@@ -124,6 +129,8 @@ def main() -> None:
     d = montar(con, ref, atual)
     print("consumo…")
     consumo.montar_consumo(con, d, cache, Path(args.dados), ano_atual)
+    print("geração…")
+    geracao.montar_geracao(con, d, cache)
     n = gerar_site(d, saida, cache, site_url, args.hoje)
     print(f"{n} páginas de cidade geradas em {saida}")
 

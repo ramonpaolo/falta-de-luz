@@ -200,3 +200,35 @@ h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .controles label { max-width: 100%; }
 .controles select { max-width: calc(100% - 4px); }
 @media (max-width: 600px) { .controles select { margin-left: 0; } }
+
+/* Geração de energia */
+.g-agua { background: #257de0; }
+.g-termica { background: #a83279; }
+.g-vento { background: #00b894; }
+.g-sol { background: #f2a600; }
+.causa-nome .sub, .usinas .sub { display: block; color: var(--suave); }
+.usinas { margin-top: 12px; }
+.ao-vivo { font-size: .9rem; font-weight: 500; color: var(--suave); }
+.regioes { font-size: .9rem; }
+.regioes th, .regioes td { padding: 9px 8px; }
+.parado .grade, .parado #agora-nota { display: none; }
+.hoje { position: relative; min-height: 300px; }
+.hoje svg { display: block; touch-action: pan-y; }
+.hoje .area { stroke: var(--fundo); stroke-width: 1.5px; }
+.hoje .mira { stroke: var(--escuro); stroke-width: 1px; }
+.eixo-hoje line { stroke: var(--linha); }
+.eixo-hoje text { fill: var(--suave); font-size: 12px; }
+.colunas.dia { height: 260px; }
+.colunas.dia .pilha { max-width: 34px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filtros label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; font-size: .92rem; cursor: pointer; }
+.filtros input { margin: 0; }
+.filtros label:has(input:checked) { border-color: var(--azul); background: #eff6ff; }
+#usinas-svg { display: block; width: 100%; height: min(78vh, 720px, 100vw); cursor: grab; touch-action: none; }
+#usinas-svg .uf { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#usinas-svg circle { fill-opacity: .75; stroke: #fff; stroke-width: .8px; vector-effect: non-scaling-stroke; }
+#usinas-svg circle.ativa { fill-opacity: 1; stroke: var(--escuro); stroke-width: 2px; }
+.dica.fixa { pointer-events: auto; }
+.dica a { color: #93c5fd; }
+.regioes td:last-child { white-space: normal; }
+@media (max-width: 720px) { .regioes { font-size: .84rem; } .regioes th, .regioes td { padding: 8px 5px; } }

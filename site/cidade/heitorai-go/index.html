@@ -13,7 +13,7 @@
 <meta property="og:locale" content="pt_BR">
 <meta name="theme-color" content="#111827">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/estilo.css?v=6cf26ff6">
+<link rel="stylesheet" href="/assets/estilo.css?v=6edb9a47">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Dataset", "name": "Falta de energia em Heitoraí (GO)", "description": "Heitoraí (GO) ficou em média 21 h 17 min sem energia por cliente em 2025. Veja as regiões com mais quedas, as causas, a tarifa e o consumo de energia da cidade.", "spatialCoverage": {"@type": "Place", "name": "Heitoraí, GO, Brasil"}, "creator": {"@type": "Organization", "name": "ANEEL"}, "license": "https://opendatacommons.org/licenses/odbl/", "isBasedOn": ["https://dadosabertos.aneel.gov.br/dataset/indicadores-coletivos-de-continuidade-dec-e-fec", "https://dadosabertos.aneel.gov.br/dataset/interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao", "https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica"]}</script>
 </head>
 <body>
@@ -24,6 +24,7 @@
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
       <a href="/consumo/">Consumo</a>
+      <a href="/geracao/">Geração</a>
       <a href="/sobre/">Sobre os dados</a>
       <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
@@ -81,6 +82,15 @@ daquela região recebem um desconto (compensação) na conta.</p>
 <p class="nota">Soma das ligações com CNPJ. Não entram a iluminação das ruas, empresas ligadas direto às linhas de transmissão nem produtores rurais sem CNPJ.</p></div><div class="cartao numero-cartao"><p class="rotulo">Casas com painel solar</p>
 <p class="grande">1 em cada 87<small> casas</small></p><p>São 19 casas com painel próprio (1,1%). Média do Brasil: 3,4%. É a 204ª cidade com mais painéis por casa entre as 246 do estado.</p>
 <p>Somando comércio, indústria e agro, a cidade tem <strong>3,2 MW</strong> de energia solar conectada à rede.</p></div><div class="cartao"><h3>Cruzando os dados</h3><ul class="fatos"><li>A cidade toda usa cerca de <strong>8,1 GWh por ano</strong>: 46% nas casas e 54% nas empresas e no setor público.</li><li>Nas quedas de 2025, cerca de <strong>30,4 MWh</strong> deixaram de chegar aos clientes. É o que 165 casas gastam em um mês.</li><li>Para cada R$ 1.000 que a economia da cidade produz, empresas e setor público usam <strong>45 kWh</strong> (Brasil: 28 kWh).</li></ul><p class="nota">O consumo das casas da cidade é uma estimativa. <a href="/sobre/#consumo">Como calculamos</a>.</p></div></div><p class="nota"><a href="/consumo/">Veja o consumo do Brasil e compare os estados</a>.</p></section>
+<section class="secao" id="geracao"><h2>De onde vem a energia de Heitoraí</h2>
+<p>A energia de todas as usinas se mistura na rede nacional. Por isso, ninguém consegue dizer de qual usina vem a luz de uma cidade. Dá para saber quais usinas ficam nela e como a região é abastecida.</p>
+<div class="grade dupla"><div class="cartao numero-cartao"><p class="rotulo">Usinas que ficam em Heitoraí</p>
+<p class="grande">Nenhuma</p><p>Fora os painéis solares nos telhados, a energia da cidade vem toda de fora.</p>
+<p class="nota">Segundo o <a href="https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel" rel="noopener">cadastro de usinas da ANEEL</a>.</p></div>
+<div class="cartao"><h3>O que as usinas do Sudeste e Centro-Oeste geram</h3><ul class="causas partes"><li><span class="causa-nome">Água (hidrelétricas)</span><span class="barra azul"><span style="width:70.7%"></span></span><span class="causa-pct" title="244 TWh">71%</span></li><li><span class="causa-nome">Sol</span><span class="barra azul"><span style="width:15.5%"></span></span><span class="causa-pct" title="53,4 TWh">15%</span></li><li><span class="causa-nome">Gás natural</span><span class="barra azul"><span style="width:5.1%"></span></span><span class="causa-pct" title="17,6 TWh">5%</span></li><li><span class="causa-nome">Biomassa e outras térmicas</span><span class="barra azul"><span style="width:4.4%"></span></span><span class="causa-pct" title="15,2 TWh">4%</span></li><li><span class="causa-nome">Nuclear</span><span class="barra azul"><span style="width:4.1%"></span></span><span class="causa-pct" title="14,0 TWh">4%</span></li><li><span class="causa-nome">Vento</span><span class="barra azul"><span style="width:0.5%"></span></span><span class="causa-pct" title="651 GWh">&lt;1%</span></li><li><span class="causa-nome">Carvão e óleo</span><span class="barra azul"><span style="width:0.5%"></span></span><span class="causa-pct" title="10,3 GWh">&lt;1%</span></li></ul>
+<p>Nos 12 meses até novembro de 2026, de cada 100 kWh usados no Sudeste e Centro-Oeste, <strong>88</strong> foram gerados na própria região e <strong>12</strong> vieram de fora. Veio principalmente do Nordeste e do Norte.</p>
+<p class="nota">Divisão de regiões do ONS, que opera a rede. Inclui painéis solares nos telhados.</p></div>
+</div><p class="nota"><a href="/geracao/">Veja a geração do Brasil agora e o mapa das usinas</a>.</p></section>
 <section class="secao"><h2>Quanto custa a energia</h2><div class="grade"><div class="cartao tarifa">
 <p class="rotulo">EQUATORIAL GO</p>
 <p class="grande">R$ 0,954<small>/kWh</small></p>
@@ -88,14 +98,15 @@ daquela região recebem um desconto (compensação) na conta.</p>
 antes de impostos (ICMS, PIS/Cofins), iluminação pública e bandeira tarifária.</p>
 <p class="nota">Tarifa residencial convencional (B1) em vigor desde 22/10/2026.</p>
 <p class="nota">Reajuste de +7,0% em relação à tarifa anterior.</p><p class="nota">12% acima da média das distribuidoras do país (R$ 0,848/kWh).</p></div></div></section>
-<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções, tarifas homologadas, mercado das distribuidoras, BDGD e geração distribuída; IBGE.
+<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções, tarifas homologadas, mercado das distribuidoras, BDGD, geração distribuída e cadastro de usinas; ONS; IBGE.
 <a href="/sobre/">Como calculamos</a>.</p>
 </div>
 </main>
 <footer class="rodape">
   <div class="conteudo">
     <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a>, da
-    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a>, do
+    <a href="https://dados.ons.org.br/" rel="noopener">ONS</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
     com esses órgãos ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
     <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>

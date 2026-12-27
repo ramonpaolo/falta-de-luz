@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from . import paginas_consumo as pc
+from . import paginas_geracao as pg
 from .fontes import PAGINAS
 from .formato import MESES, MESES_CURTOS, NOMES_UF, data_br, esc, horas, num, periodo_ano, reais, vezes
 
@@ -54,6 +55,7 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
       <a href="/#mapa">Mapa</a>
       <a href="/#estados">Estados</a>
       <a href="/consumo/">Consumo</a>
+      <a href="/geracao/">Geração</a>
       <a href="/sobre/">Sobre os dados</a>
       <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener">Internet</a>
     </nav>
@@ -70,7 +72,8 @@ def layout(titulo: str, descricao: str, corpo: str, caminho: str, site_url: str,
 <footer class="rodape">
   <div class="conteudo">
     <p>Dados abertos da <a href="https://dadosabertos.aneel.gov.br/" rel="noopener">ANEEL</a>, da
-    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
+    <a href="https://www.epe.gov.br/" rel="noopener">EPE</a>, do
+    <a href="https://dados.ons.org.br/" rel="noopener">ONS</a> e do <a href="https://www.ibge.gov.br/" rel="noopener">IBGE</a>. Site independente, sem ligação
     com esses órgãos ou com as distribuidoras. <a href="/sobre/">Como calculamos</a> ·
     <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">Código aberto</a></p>
     <p class="cruzado">Veja também: <a href="https://fora-do-ar.clients.zenifra.com/" rel="noopener"><strong>Fora do Ar</strong></a>, o histórico de quedas de internet por cidade e operadora.</p>
@@ -227,7 +230,8 @@ def pagina_cidade(m: dict, d: dict, site_url: str) -> str:
 <h1>Falta de energia em {esc(nome)} ({uf})</h1>
 <p>A ANEEL não publica indicadores de continuidade para esta cidade. Ela pode ser atendida por uma cooperativa
 de eletrificação, que fica fora da base.</p>
-{pc.bloco_cidade(m, d)}</div>"""
+{pc.bloco_cidade(m, d)}
+{pg.bloco_cidade(m, d)}</div>"""
         return layout(titulo, f"Dados de falta de energia em {nome} ({uf}).", corpo,
                       f"/cidade/{m['slug']}/", site_url)
 
@@ -312,8 +316,9 @@ daquela região recebem um desconto (compensação) na conta.</p>
 {analise}
 {bloco_ocorrencias(m)}
 {pc.bloco_cidade(m, d)}
+{pg.bloco_cidade(m, d)}
 {bloco_tarifa(m, media_tarifa)}
-<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções, tarifas homologadas, mercado das distribuidoras, BDGD e geração distribuída; IBGE.
+<p class="nota fonte">Fonte: ANEEL, indicadores de continuidade (DEC/FEC), interrupções, tarifas homologadas, mercado das distribuidoras, BDGD, geração distribuída e cadastro de usinas; ONS; IBGE.
 <a href="/sobre/">Como calculamos</a>.</p>
 </div>"""
     extra = '<script type="application/ld+json">' + json.dumps(dados_ld, ensure_ascii=False) + "</script>"
@@ -346,7 +351,8 @@ em {vezes(ufd.get('fec'))} quedas. Média do Brasil: {horas(d['brasil'].get(ref,
 <div class="tabela-rolagem"><table class="tabela ranking">
 <thead><tr><th class="n">#</th><th>Cidade</th><th class="n">Horas sem luz</th><th></th><th class="n">Quedas</th></tr></thead>
 <tbody>{linhas}</tbody></table></div>{sem_html}</section>
-{pc.bloco_estado(uf, d)}</div>"""
+{pc.bloco_estado(uf, d)}
+{pg.bloco_estado(uf, d)}</div>"""
     return layout(f"Falta de energia em {nome}: ranking das cidades",
                   f"Quanto tempo cada cidade de {nome} fica sem energia por ano, segundo a ANEEL.",
                   corpo, f"/estado/{uf.lower()}/", site_url,
@@ -413,6 +419,7 @@ em {vezes(br['fec'])} quedas, segundo a ANEEL. Veja a sua cidade, as regiões de
 <thead><tr><th>Estado</th><th class="n">Horas sem luz</th><th></th><th class="n">Quedas</th></tr></thead>
 <tbody>{linhas_uf}</tbody></table></div></section>
 {pc.bloco_inicio(d)}
+{pg.bloco_inicio(d)}
 <section class="secao"><h2>Como ler os números</h2>
 <div class="grade">
 <div class="cartao"><h3>Horas sem luz (DEC)</h3><p>Quanto tempo, em média, cada cliente ficou sem energia no ano. Só entram as quedas de 3 minutos ou mais.</p></div>
@@ -454,9 +461,10 @@ cidade e cada região fica sem energia. Os dados foram atualizados em {data_br(g
 <li>Cidades atendidas por cooperativas de eletrificação não aparecem nas bases da ANEEL.</li>
 </ul>
 {pc.sobre_consumo(d)}
+{pg.sobre_geracao(d)}
 <h2>Código aberto</h2>
 <p>O código que baixa, calcula e gera este site está em <a href="https://github.com/ramonpaolo/falta-de-luz" rel="noopener">github.com/ramonpaolo/falta-de-luz</a>.
-Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>.</p>
+Os dados são da ANEEL, sob a licença <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">ODbL</a>, e os do ONS, sob a <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY</a>.</p>
 </div>"""
     return layout("Sobre os dados | Falta de Luz",
                   "De onde vêm e como são calculados os números de falta de energia do site.",
@@ -468,6 +476,16 @@ def pagina_consumo(d: dict, site_url: str) -> str:
                   "Quanta energia o Brasil consome, quem consome mais, quanto gasta uma casa em cada estado e a relação com a conta de luz, as quedas e a energia solar.",
                   pc.corpo_consumo(d), "/consumo/", site_url,
                   scripts=f'<script src="{asset("graficos.js")}" defer></script>')
+
+
+def pagina_geracao(d: dict, site_url: str) -> str:
+    return layout("Geração de energia no Brasil agora: água, vento, sol e térmicas",
+                  "De onde vem a energia do Brasil agora e nos últimos 12 meses: fontes, mapa das usinas, quem gera e quem usa em cada estado e a troca entre as regiões.",
+                  pg.corpo_geracao(d), "/geracao/", site_url,
+                  scripts=('<script src="/vendor/d3.min.js" defer></script>'
+                           '<script src="/vendor/topojson-client.min.js" defer></script>'
+                           f'<script src="{asset("graficos.js")}" defer></script>'
+                           f'<script src="{asset("geracao.js")}" defer></script>'))
 
 
 def pagina_404(site_url: str) -> str:

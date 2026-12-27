@@ -73,13 +73,14 @@
     caixa("capitais").querySelector("ol")
       .replaceChildren(...ordenar(itens.filter((i) => capitais.has(i.m[0])), invertida.capitais).map((i) => item(i, met.fmt)));
 
+    if (!resumo.ufs) return; // cópia antiga do resumo no navegador: fica a tabela que veio na página
     // A tabela dos estados é sempre de quedas. Nos temas sem ano, fica no último ano completo.
     const tema = anual ? metrica : "dec";
     const anoUf = anual ? ano : String(resumo.ref);
     const col = tema === "dec_total" ? 2 : 0;
     const ordem = tema === "fec" ? 1 : col;
     const linhas = [...caixa("estados").querySelectorAll("tr[data-uf]")].map((tr) => {
-      const n = resumo.ufs?.[tr.dataset.uf]?.[anoUf];
+      const n = resumo.ufs[tr.dataset.uf]?.[anoUf];
       return { tr, n, nome: tr.cells[0].textContent, v: n?.[ordem] ?? null };
     });
     const maximo = Math.max(0.01, ...linhas.map((l) => l.n?.[col] ?? 0));

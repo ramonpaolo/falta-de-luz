@@ -57,7 +57,12 @@ def bloco_cidade(m: dict, d: dict) -> str:
 <p>{compara(c['casa'], c['casa_brasil'], 'média do Brasil', True)} ({num(c['casa_brasil'], 0)} kWh).</p>
 <p class="nota">{origem} A ANEEL não publica o consumo das casas por cidade.</p></div>""")
 
-    if c["pj"]:
+    if c["pj"] and c["pj_incompleto"]:
+        cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Empresas e setor público em {g['ano_pj']}</p>
+<p class="grande">Dado incompleto</p>
+<p>A distribuidora declarou à ANEEL só uma parte das empresas da cidade. As que aparecem usaram <strong>{energia(c['pj'])}</strong> no ano. O total real é maior.</p>
+<p class="nota">Por isso a cidade fica fora das comparações de consumo de empresas.</p></div>""")
+    elif c["pj"]:
         partes = [(CLASSES_BDGD[k], 100 * kwh / c["pj"], energia(kwh)) for k, _, kwh in c["classes"]]
         por_pessoa = ""
         if c["pj_por_pessoa"]:
@@ -67,7 +72,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
         cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Empresas e setor público usaram em {g['ano_pj']}</p>
 <p class="grande">{energia(c['pj']).replace(' ', '<small> ', 1)}</small></p>
 {por_pessoa}{barras_partes(partes)}
-<p class="nota">Soma das ligações com CNPJ. Não entram empresas ligadas direto às linhas de transmissão nem produtores rurais sem CNPJ.</p></div>""")
+<p class="nota">Soma das ligações com CNPJ. Não entram a iluminação das ruas, empresas ligadas direto às linhas de transmissão nem produtores rurais sem CNPJ.</p></div>""")
 
     s = c["solar"]
     if s:
@@ -76,7 +81,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
             frase = (f'<p class="grande">1 em cada {num(um_em, 0)}<small> casas</small></p>' if um_em >= 1.5 else
                      '<p class="grande">A maioria<small> das casas</small></p>')
             pos = c.get("pos_solar")
-            rank = f' É a {pos[0]}ª cidade com mais painéis por casa entre {pos[1]} de {esc(uf)}.' if pos else ""
+            rank = f' É a {pos[0]}ª cidade com mais painéis por casa entre as {pos[1]} do estado.' if pos and pos[1] > 1 else ""
             cartoes.append(f"""<div class="cartao numero-cartao"><p class="rotulo">Casas com painel solar</p>
 {frase}<p>São {num(s['casas'], 0)} casas com painel próprio ({num(c['solar_pct'], 1)}%). Média do Brasil: {num(br['solar']['pct'], 1)}%.{rank}</p>
 <p>Somando comércio, indústria e agro, a cidade tem <strong>{num(s['kw'] / 1000, 1)} MW</strong> de energia solar conectada à rede.</p></div>""")
@@ -85,7 +90,7 @@ def bloco_cidade(m: dict, d: dict) -> str:
 <p class="grande">{num(s['kw'] / 1000, 1)}<small> MW</small></p><p>Em {num(s['sistemas'], 0)} sistemas na cidade.</p></div>""")
 
     fatos = []
-    if c["pj"] and c["casas_kwh"]:
+    if c["pj"] and not c["pj_incompleto"] and c["casas_kwh"]:
         total = c["pj"] + c["casas_kwh"]
         fatos.append(f'A cidade toda usa cerca de <strong>{energia(total)} por ano</strong>: '
                      f'{num(100 * c["casas_kwh"] / total, 0)}% nas casas e {num(100 * c["pj"] / total, 0)}% nas empresas e no setor público.')
@@ -265,7 +270,7 @@ def corpo_consumo(d: dict) -> str:
 <p>Em {mes_ano(alto[0], alto[1])}, cada casa usou em média {num(alto[2], 0)} kWh, {num(100 * (alto[2] / baixo[2] - 1), 0)}% a mais que em {mes_ano(baixo[0], baixo[1])}.</p>
 {grafico_casa_meses(serie)}<p class="nota">Consumo médio por casa em cada mês, em kWh.</p></section>
 <section class="secao"><h2>Quem paga mais tem mais luz?</h2>
-<p>{leitura} O extremo é {esc(NOMES_UF[extremo[0]])}: conta média de {reais(extremo[1], 0)} e {horas(extremo[2])} sem luz em {ref}.</p>
+<p>{leitura} O caso extremo é {esc(NOMES_UF[extremo[0]])}: conta média de {reais(extremo[1], 0)} e {horas(extremo[2])} sem luz em {ref}.</p>
 {grafico_dispersao(pontos, 'Conta média da casa por mês, em R$, antes de impostos →', '↑ Horas sem luz por cliente em ' + str(ref))}
 <p class="nota">Cada ponto é um estado. Os dois números andarem juntos não quer dizer que um causa o outro.</p></section>
 <section class="secao" id="estados"><h2>Compare os estados</h2>
@@ -277,7 +282,7 @@ def corpo_consumo(d: dict) -> str:
 <div class="cartao"><h3>Mais consumo de empresas por morador</h3>{lista_cidades(pj, lambda m: num(m['consumo']['pj_por_pessoa'] / 1000, 1) + ' MWh')}</div>
 <div class="cartao"><h3>Mais energia perdida com as quedas</h3>{lista_cidades(perdas, lambda m: energia(m['consumo']['nao_entregue']))}</div>
 </div>
-<p class="nota">Cidades com pelo menos {num(POP_MINIMA, 0)} moradores. Consumo de empresas e quedas de {g['ano_pj']}. A energia perdida com as quedas é uma estimativa.
+<p class="nota">Cidades com pelo menos {num(POP_MINIMA, 0)} moradores. Consumo de empresas e quedas de {g['ano_pj']}. A energia perdida com as quedas é uma estimativa. {num(g['pj_incompletas'], 0)} cidades, entre elas o Rio de Janeiro, ficam fora das duas listas de empresas e quedas porque a distribuidora não declarou todas as empresas.
 <a href="/?mapa=solar#mapa">Veja a energia solar no mapa</a> ou <a href="/?mapa=empresas#mapa">o consumo das empresas</a>.</p></section>
 <p class="nota fonte">Fontes: <a href="{PAGINAS['epe']}" rel="noopener">EPE</a>, ANEEL (<a href="{PAGINAS['samp']}" rel="noopener">mercado das distribuidoras</a>,
 <a href="{PAGINAS['bdgd']}" rel="noopener">BDGD</a>, <a href="{PAGINAS['geracao']}" rel="noopener">geração distribuída</a>) e IBGE. <a href="/sobre/#consumo">Como calculamos</a>.</p>
@@ -306,7 +311,7 @@ def sobre_consumo(d: dict) -> str:
 <ul>
 <li><strong>Brasil e estados</strong>: <a href="{PAGINAS['epe']}" rel="noopener">consumo mensal na rede, da EPE</a>, até {mes_ano(*g['fim'])}. Não inclui a energia que uma empresa ou casa gera e usa sem passar pela rede.</li>
 <li><strong>Média por casa em cada cidade</strong>: é a média da distribuidora que atende a cidade, da base de <a href="{PAGINAS['samp']}" rel="noopener">mercado das distribuidoras da ANEEL (SAMP)</a>. Todas as cidades da mesma distribuidora têm o mesmo número. Tiramos as casas com painel solar, porque elas aparecem com o consumo já descontado.</li>
-<li><strong>Empresas e setor público por cidade</strong>: soma do consumo de cada ligação com CNPJ na <a href="{PAGINAS['bdgd']}" rel="noopener">BDGD da ANEEL</a>, com o ano de {g['ano_pj']}. A ANEEL só abre os dados de pessoas jurídicas. Tiramos {num(bt.get('descartadas', 0), 0)} ligações de baixa tensão com mais de 2 GWh no ano, valor impossível para esse tipo de ligação.</li>
+<li><strong>Empresas e setor público por cidade</strong>: soma do consumo de cada ligação com CNPJ na <a href="{PAGINAS['bdgd']}" rel="noopener">BDGD da ANEEL</a>, com o ano de {g['ano_pj']}. A ANEEL só abre os dados de pessoas jurídicas. Tiramos {num(bt.get('descartadas', 0), 0)} ligações de baixa tensão com mais de 2 GWh no ano, valor impossível para esse tipo de ligação. Também saem os pontos em que uma distribuidora entrega energia a outra, que seriam contados duas vezes. A iluminação das ruas não entra, porque quase nenhuma distribuidora declara. Em {num(g['pj_incompletas'], 0)} cidades, a maioria no Rio de Janeiro, a distribuidora declarou só parte das empresas: a página da cidade avisa, e ela fica fora das comparações.</li>
 <li><strong>Consumo das casas da cidade</strong> (usado só no total da cidade e na energia perdida com as quedas): estimativa. Multiplicamos os domicílios ocupados do <a href="{PAGINAS['domicilios']}" rel="noopener">Censo {g['ano_dom']}</a> pelo número de ligações por domicílio no estado e pela média por casa da distribuidora. Comparamos o método com o consumo medido em 521 cidades paulistas em 2024: na soma, a diferença foi de 2%. Em cada cidade, a diferença típica foi de 18%, e é maior em cidades pequenas e de veraneio.</li>
 <li><strong>Energia perdida com as quedas</strong>: consumo médio por hora da cidade vezes as horas sem luz do ano, com os temporais. Deixamos de fora as empresas ligadas em alta tensão, que não dependem da rede dos bairros. Para o resto, supomos que as quedas atingem casas e empresas por igual.</li>
 <li><strong>Casas com painel solar</strong>: sistemas residenciais instalados na própria casa, da <a href="{PAGINAS['geracao']}" rel="noopener">base de geração distribuída da ANEEL</a>, divididos pelo número estimado de ligações residenciais. Parte dos cadastros está na cidade errada (Ladainha, em Minas Gerais, tem milhares de sistemas com CEP de Uberlândia). Corrigimos pelo CEP.</li>

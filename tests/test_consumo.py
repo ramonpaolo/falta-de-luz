@@ -143,21 +143,38 @@ def test_solar_vai_para_a_cidade_do_cep(tmp_path):
 
 
 def test_bdgd_soma_por_cidade_e_descarta_absurdos(tmp_path):
-    cab = "MUN;CLAS_SUB;LGRD;" + ";".join(bdgd.ENERGIA["BT"])
+    cab = "MUN;CLAS_SUB;CNAE;LGRD;" + ";".join(bdgd.ENERGIA["BT"])
     mes = lambda v: ";".join([v] * 12)
-    texto = "\n".join([cab, f"{SOROCABA};CO1;RUA SÃO JOÃO;{mes('10,5')}", f"{SOROCABA};CO9;RUA \"B;{mes('1')}"[:-1] + "1",
-                       f"{SOROCABA};RU1B;SITIO;{mes('9000000')}", f"{SOROCABA};IP;PRACA;{mes('300000')}",
-                       f"{SOROCABA};IN;ZERADA;{mes('0')}"]) + "\n"
+    texto = "\n".join([cab, f"{SOROCABA};CO1;4711-3/02;RUA SÃO JOÃO;{mes('10,5')}", f"{SOROCABA};CO9;;RUA \"B;{mes('1')}"[:-1] + "1",
+                       f"{SOROCABA};RU1B;0;SITIO;{mes('9000000')}", f"{SOROCABA};IP;0;PRACA;{mes('300000')}",
+                       f"{SOROCABA};IN;0;ZERADA;{mes('0')}", f"{SOROCABA};CSPS;3514-0/00;SUBESTACAO;{mes('5000')}"]) + "\n"
     csv = tmp_path / "bt.csv"
     bdgd.so_ascii(io.BytesIO(texto.encode("cp1252")), csv)
     con = dados.conectar("1GB")
     bdgd.ler_tensao(con, "BT", csv)
     meta = bdgd.gravar(con, tmp_path / "saida", {"posicao": "2025-12-31"})
     assert meta["tensoes"]["BT"]["descartadas"] == 1  # 108 GWh numa ligação rural
+    assert meta["tensoes"]["BT"]["repasse_gwh"] == 0.1  # energia entregue a outra distribuidora não é consumo
     lido, _ = consumo.ler_bdgd(tmp_path / "saida")
     assert lido[SOROCABA]["comercio"] == {"ligacoes": 2, "kwh": 138, "kwh_alta": 0}
-    assert lido[SOROCABA]["iluminacao"]["kwh"] == 3_600_000  # iluminação não tem corte
-    assert set(lido[SOROCABA]) == {"comercio", "iluminacao"}
+    assert set(lido[SOROCABA]) == {"comercio"}  # a iluminação fica no arquivo, mas não é usada
+    assert f"{SOROCABA},iluminacao,1,3600000,0" in (tmp_path / "saida" / "bdgd-municipios.csv").read_text()
+
+
+def test_cidade_com_poucas_empresas_declaradas():
+    ufs = {1: "RJ", 2: "RJ", 3: "RJ", 4: "RJ", 5: "MA", 6: "MA"}
+    comercios = {1: 1, 2: 60, 3: 70, 5: 9, 6: 12}  # a cidade 4 não tem nenhum
+    base_pj = {c: {"comercio": {"ligacoes": n, "kwh": 1.0, "kwh_alta": 0.0}} for c, n in comercios.items()}
+    # No Maranhão, 9 por mil é normal: a comparação é com o próprio estado.
+    assert consumo.pj_incompletas(base_pj, dict.fromkeys(ufs, 1000), ufs) == {1, 4}
+
+
+def test_pagina_avisa_quando_o_dado_esta_incompleto(cruzado):
+    d = cruzado | {"tarifa_media": 0.7}
+    m = d["municipios"][SOROCABA]
+    m["consumo"] |= {"pj_incompleto": True, "pj_por_pessoa": None, "pj_por_pib": None, "nao_entregue": None}
+    html = pagina_cidade(m, d, "https://exemplo.com")
+    assert "Dado incompleto" in html and "A cidade toda usa cerca de" not in html
 
 
 def test_paginas_de_consumo(cruzado, tmp_path):

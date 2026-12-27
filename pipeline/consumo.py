@@ -14,6 +14,7 @@ import csv
 import json
 from collections import defaultdict
 from pathlib import Path
+from statistics import median
 
 from .dados import _q, slug
 from .formato import NOMES_UF
@@ -22,7 +23,7 @@ CLASSES_EPE = {"casas": "RESIDENCIAL", "industria": "INDUSTRIAL", "comercio": "C
 CLASSES_BDGD = {
     "industria": "Indústria", "comercio": "Comércio e serviços", "rural": "Agro",
     "publico": "Poder público", "servico": "Água, esgoto e transporte",
-    "iluminacao": "Iluminação das ruas", "outros": "Outros",
+    "outros": "Outros",
 }
 MESES_EPE = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 HORAS_ANO = 8760
@@ -32,6 +33,10 @@ FAIXA_CASA = (40, 600)
 
 # Mais da metade das casas com painel é sinal de cadastro na cidade errada que o CEP não resolveu.
 SOLAR_PCT_MAX = 50
+
+# Cidade com menos de um terço dos comércios por casa que é normal no estado: a
+# distribuidora não declarou todas as empresas. Em 2025, a Light só declarou as grandes.
+PJ_COBERTURA_MINIMA = 1 / 3
 
 
 # ----------------------------------------------------------------------- EPE
@@ -218,13 +223,30 @@ def ler_solar(con, parquet: Path, ibge_json: Path) -> dict[int, dict]:
 # ---------------------------------------------------------------------- BDGD
 
 def ler_bdgd(pasta: Path) -> tuple[dict[int, dict], dict]:
+    """Consumo das empresas e do setor público por cidade.
+
+    A iluminação das ruas fica de fora: quase nenhuma distribuidora declara (vem 1,3 TWh
+    de uns 13), e somar só onde há dado distorceria a comparação entre cidades.
+    """
     meta = json.loads((pasta / "bdgd.json").read_text(encoding="utf-8"))
     out: dict[int, dict] = defaultdict(dict)
     with open(pasta / "bdgd-municipios.csv", encoding="utf-8", newline="") as f:
         for l in csv.DictReader(f):
+            if l["classe"] == "iluminacao":
+                continue
             out[int(l["mun"])][l["classe"]] = {"ligacoes": int(l["ligacoes"]), "kwh": float(l["kwh"]),
                                                 "kwh_alta": float(l["kwh_alta"])}
     return dict(out), meta
+
+
+def pj_incompletas(bdgd: dict[int, dict], dom: dict[int, float], ufs: dict[int, str]) -> set[int]:
+    """Cidades em que a base de empresas está pela metade, pelo número de comércios por domicílio."""
+    por_uf: dict[str, dict[int, float]] = defaultdict(dict)
+    for cod, uf in ufs.items():
+        if dom.get(cod):
+            por_uf[uf][cod] = bdgd.get(cod, {}).get("comercio", {}).get("ligacoes", 0) / dom[cod]
+    return {cod for cidades in por_uf.values() for cod, x in cidades.items()
+            if x < PJ_COBERTURA_MINIMA * median(cidades.values())}
 
 
 # ----------------------------------------------------------------- cruzamento
@@ -265,6 +287,8 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
         por_uf[m["uf"]].append(m)
         por_uf["BR"].append(m)
 
+    incompletas = pj_incompletas(bdgd, dom, {m["cod"]: m["uf"] for m in d["municipios"].values()})
+
     fim = max(epe["BR"]["total"])
     estados = {}
     for uf, cidades in por_uf.items():
@@ -281,9 +305,8 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
                 anos[a] += kw
         e["solar"]["anos"] = dict(sorted(anos.items()))
         e["solar"]["pct"] = 100 * e["solar"]["casas"] / e["ligacoes"] if e["ligacoes"] else None
-        pj = [bdgd[m["cod"]] for m in cidades if m["cod"] in bdgd]
-        kwh = sum(c["kwh"] for x in pj for c in x.values())
-        com = [m["cod"] for m in cidades if m["cod"] in bdgd]
+        com = [m["cod"] for m in cidades if m["cod"] in bdgd and m["cod"] not in incompletas]
+        kwh = sum(c["kwh"] for cod in com for c in bdgd[cod].values())
         e["pj"] = {"kwh": kwh, "por_pessoa": kwh / sum(pop.get(c, 0) for c in com) if com else None,
                    "por_pib": kwh / sum(pib.get(c, 0) for c in com) if com and sum(pib.get(c, 0) for c in com) else None}
         # Tarifa média do estado, com peso pelos clientes de cada distribuidora.
@@ -298,6 +321,7 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
         casa, origem = media_casa(m, samp, uf)
         classes = bdgd.get(cod, {})
         pj = sum(c["kwh"] for c in classes.values())
+        completo = pj and cod not in incompletas
         casas = estimar_casas(dom.get(cod), uf["ligacoes_por_domicilio"], casa)
         s = solar.get(cod)
         ligacoes = (dom.get(cod) or 0) * uf["ligacoes_por_domicilio"]
@@ -305,18 +329,18 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
         c = {
             "casa": casa, "casa_origem": origem,
             "casa_brasil": samp.get("BR") if origem == "distribuidora" else estados["BR"]["casa"], "pop": pop.get(cod), "domicilios": dom.get(cod), "pib": pib.get(cod),
-            "pj": pj or None, "casas_kwh": casas,
+            "pj": pj or None, "pj_incompleto": cod in incompletas, "casas_kwh": casas,
             "classes": sorted(((k, v["ligacoes"], v["kwh"]) for k, v in classes.items()), key=lambda x: -x[2]),
-            "pj_por_pessoa": pj / pop[cod] if pj and pop.get(cod) else None,
+            "pj_por_pessoa": pj / pop[cod] if completo and pop.get(cod) else None,
             # PIB em mil reais: kWh por R$ 1.000.
-            "pj_por_pib": pj / pib[cod] if pj and pib.get(cod) else None,
+            "pj_por_pib": pj / pib[cod] if completo and pib.get(cod) else None,
             "solar": s and {k: s[k] for k in ("sistemas", "casas", "kw")},
             "solar_pct": 100 * s["casas"] / ligacoes if s and ligacoes else None,
             "nao_entregue": None,
         }
         if (c["solar_pct"] or 0) > SOLAR_PCT_MAX:
             c["solar_pct"] = None
-        if pj and casas and ref and ref["meses"] == 12 and ref["dec_total"]:
+        if completo and casas and ref and ref["meses"] == 12 and ref["dec_total"]:
             # Quem é ligado em alta tensão não depende da rede dos bairros, onde o DEC é medido.
             alta = sum(x["kwh_alta"] for x in classes.values())
             c["nao_entregue"] = (pj - alta + casas) / HORAS_ANO * ref["dec_total"]
@@ -332,4 +356,4 @@ def montar_consumo(con, d: dict, cache: Path, pasta_dados: Path, ano_atual: int)
 
     d["consumo"] = {"estados": estados, "fim": fim, "samp_fim": samp_fim, "ano_pj": ano_pj,
                     "ano_pop": ano_pop, "ano_dom": ano_dom, "ano_pib": ano_pib,
-                    "bdgd": meta["tensoes"], "distribuidoras": len(samp) - ("BR" in samp)}
+                    "bdgd": meta["tensoes"], "pj_incompletas": len(incompletas), "distribuidoras": len(samp) - ("BR" in samp)}

@@ -33,6 +33,13 @@ ENERGIA = {
 # pública fica de fora do corte, porque uma só ligação pode somar a cidade toda.
 LIMITE_BT_KWH = 2_000_000
 
+# Atividade "distribuição de energia elétrica": quase tudo é o ponto em que uma distribuidora
+# entrega energia a outra. Contar aqui e de novo nos clientes da outra dobraria o consumo.
+CNAE_DISTRIBUICAO = "3514"
+
+# Muda quando a regra da soma muda, para refazer mesmo sem base nova da ANEEL.
+REGRA = 2
+
 CLASSE_SQL = """CASE
     WHEN c LIKE 'IN%' THEN 'industria'
     WHEN c LIKE 'CO%' THEN 'comercio'
@@ -56,21 +63,23 @@ def so_ascii(origem, destino: Path) -> None:
 def ler_tensao(con, tensao: str, csv: Path) -> None:
     """Soma o consumo de um dos arquivos por cidade e classe, na tabela uc."""
     con.execute("""CREATE TABLE IF NOT EXISTS uc (tensao VARCHAR, mun INT, classe VARCHAR,
-                   ligacoes BIGINT, kwh DOUBLE, fora BIGINT, fora_kwh DOUBLE)""")
+                   ligacoes BIGINT, kwh DOUBLE, fora BIGINT, fora_kwh DOUBLE, repasse_kwh DOUBLE)""")
     soma = " + ".join(f"coalesce(TRY_CAST(replace({c}, ',', '.') AS DOUBLE), 0)" for c in ENERGIA[tensao])
     absurdo = f"kwh > {LIMITE_BT_KWH} AND classe <> 'iluminacao'" if tensao == "BT" else "false"
     con.execute(f"""
         INSERT INTO uc
         WITH l AS (
-          SELECT TRY_CAST(MUN AS INT) AS mun, coalesce(CLAS_SUB, '') AS c, {soma} AS kwh
+          SELECT TRY_CAST(MUN AS INT) AS mun, coalesce(CLAS_SUB, '') AS c, {soma} AS kwh,
+                 coalesce(regexp_replace(CNAE, '[^0-9]', '', 'g') LIKE '{CNAE_DISTRIBUICAO}%', false) AS repasse
           FROM read_csv({_q(csv)}, delim=';', header=true, all_varchar=true, quote='',
                         strict_mode=false, ignore_errors=true)
-        ), k AS (SELECT mun, {CLASSE_SQL} AS classe, kwh FROM l WHERE mun IS NOT NULL AND kwh > 0)
+        ), k AS (SELECT mun, {CLASSE_SQL} AS classe, kwh, repasse FROM l WHERE mun IS NOT NULL AND kwh > 0)
         SELECT '{tensao}', mun, classe,
-               count(*) FILTER (WHERE NOT ({absurdo})),
-               coalesce(sum(kwh) FILTER (WHERE NOT ({absurdo})), 0),
-               count(*) FILTER (WHERE {absurdo}),
-               coalesce(sum(kwh) FILTER (WHERE {absurdo}), 0)
+               count(*) FILTER (WHERE NOT repasse AND NOT ({absurdo})),
+               coalesce(sum(kwh) FILTER (WHERE NOT repasse AND NOT ({absurdo})), 0),
+               count(*) FILTER (WHERE NOT repasse AND {absurdo}),
+               coalesce(sum(kwh) FILTER (WHERE NOT repasse AND {absurdo}), 0),
+               coalesce(sum(kwh) FILTER (WHERE repasse), 0)
         FROM k GROUP BY 2, 3
     """)
 
@@ -82,9 +91,10 @@ def gravar(con, saida: Path, meta: dict) -> dict:
                coalesce(round(sum(kwh) FILTER (WHERE tensao = 'AT')), 0)::BIGINT AS kwh_alta
         FROM uc GROUP BY 1, 2 HAVING sum(ligacoes) > 0 ORDER BY 1, 2
     ) TO {_q(saida / 'bdgd-municipios.csv')} (HEADER, DELIMITER ',')""")
-    por_tensao = {t: {"ligacoes": n, "gwh": round(k / 1e6, 1), "descartadas": f, "descartadas_gwh": round(fk / 1e6, 1)}
-                  for t, n, k, f, fk in con.execute("""
-                      SELECT tensao, sum(ligacoes)::BIGINT, sum(kwh), sum(fora)::BIGINT, sum(fora_kwh)
+    por_tensao = {t: {"ligacoes": n, "gwh": round(k / 1e6, 1), "descartadas": f, "descartadas_gwh": round(fk / 1e6, 1),
+                      "repasse_gwh": round(r / 1e6, 1)}
+                  for t, n, k, f, fk, r in con.execute("""
+                      SELECT tensao, sum(ligacoes)::BIGINT, sum(kwh), sum(fora)::BIGINT, sum(fora_kwh), sum(repasse_kwh)
                       FROM uc GROUP BY 1 ORDER BY 1""").fetchall()}
     meta = meta | {"tensoes": por_tensao}
     (saida / "bdgd.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -99,7 +109,8 @@ def atualizar(cache: Path, saida: Path, memoria: str = "5GB") -> bool:
     recursos = {x["name"]: x for x in json.loads(ler(CKAN + DATASET))["result"]["resources"]}
     versao = {t: recursos[n]["last_modified"] for t, n in ARQUIVOS.items()}
     atual = saida / "bdgd.json"
-    if atual.exists() and json.loads(atual.read_text(encoding="utf-8")).get("versao") == versao:
+    antes = json.loads(atual.read_text(encoding="utf-8")) if atual.exists() else {}
+    if (antes.get("versao"), antes.get("regra")) == (versao, REGRA):
         print("BDGD: sem novidade")
         return False
     posicao = re.search(r"(\d{2})/(\d{2})/(\d{4})", recursos[ARQUIVOS["BT"]].get("description") or "")
@@ -124,7 +135,7 @@ def atualizar(cache: Path, saida: Path, memoria: str = "5GB") -> bool:
         ler_tensao(con, tensao, csv)
         csv.unlink()
     d, m, a = posicao.groups()
-    print(json.dumps(gravar(con, saida, {"posicao": f"{a}-{m}-{d}", "versao": versao}), ensure_ascii=False, indent=1))
+    print(json.dumps(gravar(con, saida, {"posicao": f"{a}-{m}-{d}", "versao": versao, "regra": REGRA}), ensure_ascii=False, indent=1))
     return True
 
 

@@ -5,24 +5,28 @@
     "MT": "2026-09-01T16:13:44.586984",
     "BT": "2026-09-01T18:43:02.087777"
   },
+  "regra": 2,
   "tensoes": {
     "AT": {
-      "ligacoes": 1880,
-      "gwh": 88910.8,
+      "ligacoes": 1832,
+      "gwh": 85125.8,
       "descartadas": 0,
-      "descartadas_gwh": 0.0
+      "descartadas_gwh": 0.0,
+      "repasse_gwh": 3785.1
     },
     "BT": {
-      "ligacoes": 10103546,
-      "gwh": 73482.8,
-      "descartadas": 176,
-      "descartadas_gwh": 1211.2
+      "ligacoes": 10090136,
+      "gwh": 73202.8,
+      "descartadas": 175,
+      "descartadas_gwh": 1197.7,
+      "repasse_gwh": 293.5
     },
     "MT": {
-      "ligacoes": 299767,
-      "gwh": 145713.3,
+      "ligacoes": 298808,
+      "gwh": 143163.8,
       "descartadas": 0,
-      "descartadas_gwh": 0.0
+      "descartadas_gwh": 0.0,
+      "repasse_gwh": 2549.5
     }
   }
 }

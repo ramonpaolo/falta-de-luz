@@ -62,5 +62,6 @@ jobs:
             echo "Nada mudou."
           else
             git commit -m "dados: atualização de $(date -u +%Y-%m-%d)"
+            git pull -q --rebase
             git push
           fi

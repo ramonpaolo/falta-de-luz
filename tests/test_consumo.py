@@ -163,7 +163,7 @@ def test_bdgd_soma_por_cidade_e_descarta_absurdos(tmp_path):
 def test_paginas_de_consumo(cruzado, tmp_path):
     d = cruzado
     html = pagina_cidade(d["municipios"][SOROCABA], d | {"tarifa_media": 0.7}, "https://exemplo.com")
-    assert "Quanta energia Sorocaba consome" in html and "4,0 GWh" in html
+    assert "Quanta energia Sorocaba consome" in html and "4,0<small> GWh" in html
     assert "consumo médio da distribuidora (200 kWh por mês)" in html
     assert "Quanta energia Adamantina consome" in pagina_cidade(d["municipios"][3500105], d | {"tarifa_media": 0.7}, "https://e.com")
 

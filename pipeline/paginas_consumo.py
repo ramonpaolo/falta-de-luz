@@ -261,7 +261,7 @@ def corpo_consumo(d: dict) -> str:
 <section class="secao"><h2>As casas puxam o crescimento</h2>
 <p>De {a0} a {a1}, o consumo das casas cresceu {num(cresce['casas'], 0)}% e o do comércio, {num(cresce['comercio'], 0)}%. Na indústria, a alta foi de {num(cresce['industria'], 0)}%.</p>
 {grafico_classes(anos)}</section>
-<section class="secao"><h2>O calor aparece na conta</h2>
+<section class="secao"><h2>O gasto das casas muda com a estação</h2>
 <p>Em {mes_ano(alto[0], alto[1])}, cada casa usou em média {num(alto[2], 0)} kWh, {num(100 * (alto[2] / baixo[2] - 1), 0)}% a mais que em {mes_ano(baixo[0], baixo[1])}.</p>
 {grafico_casa_meses(serie)}<p class="nota">Consumo médio por casa em cada mês, em kWh.</p></section>
 <section class="secao"><h2>Quem paga mais tem mais luz?</h2>
